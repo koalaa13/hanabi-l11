@@ -67,6 +67,22 @@ function preview(t,e) {
       me:seat, waiting:[], hands:t.hands.map((h,p) => h.map(c => ({...c,id:p===seat ? undefined : c.id})))
     });
     readClue(view,e);
+    if (seat === e.to && !t.end && !view.loaded(seat)) {
+      const hand = view.hands[seat];
+      const exposed = chop(hand);
+      const actual = t.hands[seat].find(c => c.order === exposed?.order);
+      if (actual && actual !== chop(t.hands[seat]) && t.last(actual.id)) {
+        // A delayed clue can uncover a last copy. Require a real play before
+        // the receiver has to discard, including all unresolved focus suits.
+        const chain = view.waiting[0];
+        const link = chain?.path[0];
+        const seats = t.seats(t.me);
+        const connects = chain?.path.length === 1 && link.kind === 'prompt' &&
+          seats.indexOf(link.p) < seats.indexOf(seat) && link.card.id === link.need &&
+          t.ready(link.need) && chain.options.every(id => step(id,-1) === link.need);
+        if (!connects) return -100;
+      }
+    }
     for (const [i,c] of view.hands[seat].entries()) {
       const original = t.hands[seat][i];
       const actual = original.id;
@@ -74,11 +90,14 @@ function preview(t,e) {
           (t.level < 11 || seat !== (t.me+1)%t.n || c.task.kind !== 'finesse')))) return -200;
       if (c.trash && !original.trash && !t.dead(actual)) return -200;
       if (c.guess?.length && c.guess.every(id => t.ready(id)) && !t.ready(actual)) {
+        const prompt = view.follow?.card === c && view.follow.prompts.length > 0 &&
+          view.follow.delayed.includes(actual) && t.hands[view.follow.next].some(x =>
+            x.order === view.follow.order && x.id === step(actual,-1) && t.ready(x.id));
         const delayed = seat === e.to && t.ready(step(actual,-1)) &&
           t.seats(t.me).slice(0,t.seats(t.me).indexOf(seat)).some(p => blind(t.hands[p])?.id === step(actual,-1));
         const bluff = seat === e.to && t.level >= 11 && view.follow?.card.order === c.order &&
           view.follow.delayed.includes(actual) && !view.follow.before.includes(blind(t.hands[(t.me+1)%t.n])?.id);
-        if (!delayed && !bluff) return -150;
+        if (!delayed && !bluff && !prompt) return -150;
       }
       if (c.task && !original.task) benefit+=3;
     }

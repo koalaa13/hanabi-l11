@@ -41,7 +41,7 @@ export function route(t, from, to, target, exclude = []) {
     for (const p of seats) {
       if (t.level < 2 && seats.indexOf(p) >= seats.indexOf(to)) continue;
       const available = t.hands[p].filter(c => !used.has(c.order));
-      const prompt = available.findLast(c => c.marked && !c.trash && c.possible.includes(need) &&
+      const prompt = available.find(c => c.marked && !c.trash && c.possible.includes(need) &&
         (!c.guess?.length || c.guess.includes(need)));
       const free = available.filter(c => !protectedCard(c));
       const first = prompt ?? free[0];
@@ -87,8 +87,12 @@ export function classify(t, e) {
       return result('five-move',fresh.at(-1));
     if (stall) return result('five-stall');
   }
-  if (!fresh.length && t.level >= 6) {
-    const tempo = touched.filter(c => remaining(c).some(id => t.ready(id)) && !t.playable(c));
+  // A moved card has priority like a marked card for focus, but its
+  // first explicit touch still adds new information. Tempo is public:
+  // the recipient may have eliminated more identities by seeing our hand.
+  if (t.level >= 6 && touched.every(c => c.marked)) {
+    const tempo = touched.filter(c => remaining(c).some(id => t.ready(id)) &&
+      !(c.guess?.length ? c.guess : c.possible).every(id => t.ready(id)));
     if (tempo.length === 1 && !stall && !t.end && !card.moved) return result('tempo-move',tempo[0]);
     if (tempo.length || touched.some(c => t.playable(c))) return result('tempo',tempo[0] ?? card);
     if (!touched.some(c => c.moved)) return result('fill');
@@ -138,13 +142,20 @@ export function readClue(t,e) {
   if (!card.id || t.ready(card.id)) {
     if (direct.length) {
       const next = (from+1)%t.n;
-      const candidate = blind(t.hands[next]);
-      if (!card.id && next !== to && candidate && t.ready(candidate.id)) {
+      if (!card.id && next !== to) {
         const delayed = possible.filter(id => (t.ready(step(id,-1)) ||
           (t.level >= 11 && bridge(t,from,to,id,orders))) &&
           !t.seats(from).some(p => t.hands[p].some(c => c.marked && c.id === id)));
         const before = delayed.map(id => id[0]+(t.stacks[id[0]]+1));
-        t.follow = {card,order:candidate.order,before,delayed,expires:t.turn+1};
+        // Watch a possible prompt as well as the blind slot. A receiver
+        // cannot see which interpretation the intervening player adopted.
+        const prompts = t.hands[next].filter(c => c.marked && !c.trash &&
+          before.some(id => c.possible.includes(id) && (!c.guess?.length || c.guess.includes(id))));
+        const candidate = prompts[0] ?? blind(t.hands[next]);
+        if (candidate && delayed.length) t.follow = {
+          card, order:candidate.order, before, delayed, prompts:prompts.map(c => c.order),
+          expires:t.turn+1, next
+        };
       }
       promise(card,direct);
       return kind;
@@ -200,6 +211,15 @@ function activate(t,chain) {
   promise(card,[need]);
 }
 
+// A failed connection invalidates the inferred play, not the clue itself.
+// A later explicit clue or promise can make the card playable again.
+export function retract(card) {
+  if (!card) return;
+  card.guess = undefined;
+  card.task = undefined;
+  card.hold = true;
+}
+
 export function advance(t,e) {
   const keep = [];
   for (const chain of t.waiting) {
@@ -235,7 +255,10 @@ export function advance(t,e) {
       continue;
     }
     head.card.task = undefined;
-    if (e.type !== 'play') continue;
+    if (e.type !== 'play') {
+      if (e.type === 'misplay') retract(t.hands[chain.to].find(c => c.order === chain.focus));
+      continue;
+    }
     if (e.id !== head.need && head.kind !== 'bluff') {
       const isBluff = t.level >= 11 && head.p === (chain.from+1)%t.n &&
         chain.created+1 === t.turn && head.kind === 'finesse' &&

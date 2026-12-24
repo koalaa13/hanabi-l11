@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import game from './fixtures/2109233.json' with {type:'json'};
+import {Table, chop, focus, suits} from '../src/cards.js';
+import {decode, encode} from '../src/live.js';
+import {observe} from '../src/events.js';
+import {choose} from '../src/choose.js';
+import {classify} from '../src/clues.js';
+
+// Replay recorded actions, not policy decisions. Later regressions must remain
+// testable even when an earlier decision would now take us down another branch.
+function before(turn, seat=(turn-1)%game.seats) {
+  const t = new Table(game.seats,seat);
+  let cursor=0;
+  const draw=p=>{
+    const order=cursor++;
+    observe(t,decode({type:'draw',order,playerIndex:p,identity:game.deck[order]},seat));
+  };
+  for(let p=0;p<t.n;p++) for(let j=0;j<(t.n<4?5:4);j++) draw(p);
+  for(let i=0;i<turn-1;i++){
+    const a=game.actions[i], playerIndex=i%t.n;
+    if(a.type==='clue'){
+      const orders=t.hands[a.receiverIndex].map(c=>c.order).filter(o=>{
+        const id=game.deck[o];
+        return a.clue.type==='rank'?id.rank===a.clue.rank:id.suitIndex===a.clue.color;
+      });
+      observe(t,decode({...a,playerIndex,orders},seat));
+    }else{
+      const identity=game.deck[a.order];
+      const missed=a.type==='play' && t.stacks[suits[identity.suitIndex]]+1!==identity.rank;
+      observe(t,decode({...a,playerIndex,identity,type:missed?'misplay':a.type},seat));
+      if(cursor<game.deck.length && t.strikes<3) draw(playerIndex);
+    }
+  }
+  assert.ok(t.hands[seat].every(c=>c.id===undefined));
+  return t;
+}
+
+test('2109233 / 14–15: give the purple bluff and play the green two',()=>{
+  for(const turn of [14,15]) assert.deepEqual(encode(choose(before(turn))),game.actions[turn-1]);
+  const t=before(16);
+  assert.deepEqual(t.hands[0].find(c=>c.order===17).guess,['P3']);
+});
+
+test('2109233 / 22–27: private elimination must not change the public chop move',()=>{
+  for(const seat of [0,1,2]){
+    const t=before(27,seat);
+    const hand=t.hands[1];
+    assert.equal(hand.find(c=>c.order===23).moved,true);
+    assert.equal(focus(hand,[25,23,7]).card.order,25);
+  }
+});
+
+test('2109233 / 27: indicate the red four without marking two unrelated fours',()=>{
+  const t=before(27);
+  assert.deepEqual(choose(t),{type:'clue',from:2,to:1,clue:'R',orders:[25]});
+});
+
+test('2109233 / 28: a single token with an unlocked next hand is not a scream',()=>{
+  const t=before(28,1);
+  assert.equal(t.tokens,1);
+  assert.equal(chop(t.hands[1]).order,27);
+  assert.equal(observe(t,{type:'discard',p:0,order:4,id:'R2'}),'discard');
+  assert.equal(t.mustClue,undefined);
+});
+
+test('2109233 / 37: first explicit touch of a moved card is a play clue',()=>{
+  const t=before(37,2);
+  assert.equal(classify(t,{from:0,to:2,clue:'R',orders:[18]}).kind,'play');
+});
+
+test('2109233 / 38: play the leftmost eligible four, then the red five',()=>{
+  const t=before(38);
+  assert.deepEqual(choose(t),{type:'play',order:25});
+  const receiver=before(38,2);
+  observe(receiver,{type:'play',p:1,id:'R4',order:25});
+  observe(receiver,{type:'draw',p:1,id:'P2',order:37});
+  assert.deepEqual(choose(receiver),{type:'play',order:18});
+});
+
+test('2109233 / 39: after the recorded strike keep red but retract the play',()=>{
+  const t=before(39);
+  assert.equal(t.strikes,2);
+  const focus=t.hands[2].find(c=>c.order===18);
+  assert.deepEqual(focus.possible,['R2','R4','R5']);
+  assert.ok(focus.marked && focus.moved);
+  assert.equal(t.playable(focus),false);
+  assert.notDeepEqual(choose(t),{type:'play',order:18});
+  assert.equal(before(40,2).strikes,3);
+});
+
+test('2109233 / 27–29: the red prompt leaves a play instead of a blue five discard',()=>{
+  const t=before(27,1);
+  observe(t,choose(before(27)));
+  observe(t,{type:'play',p:0,order:2,id:'R3'});
+  observe(t,{type:'draw',p:0,order:30,id:'B1'});
+  assert.deepEqual(choose(t),{type:'play',order:25});
+  assert.equal(t.lost.B5,0);
+});

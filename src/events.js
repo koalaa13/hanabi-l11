@@ -1,5 +1,5 @@
 import { blind, chop, oneOrder, protectedCard, single } from './cards.js';
-import { advance, readClue } from './clues.js';
+import { advance, readClue, retract } from './clues.js';
 
 function transfer(t,e,old) {
   if (t.level < 3 || (!old.marked && old.task?.kind !== 'certain') || t.dead(e.id) || old.trash) return;
@@ -96,12 +96,14 @@ function remove(t,e) {
     if (t.last(e.id)) t.danger = e.id;
   }
   // A blind play immediately after a clue can expose a delayed connection.
-  if (t.follow && t.follow.order === e.order && e.type === 'play' && !old.marked) {
-    const {card,before,delayed} = t.follow;
-    const connected = before.filter(id => id === e.id);
-    const after = delayed;
-    if (connected.length && after.some(id => id[0] === e.id[0])) card.guess = after.filter(id => id[0] === e.id[0]);
-    else if (t.level >= 11 && after.length && !connected.length) card.guess = after;
+  if (t.follow?.next === e.p && t.follow.expires === t.turn) {
+    const {card,order,before,delayed,prompts} = t.follow;
+    if (e.type === 'misplay' && (order === e.order || prompts.includes(e.order))) retract(card);
+    if (e.type === 'play' && order === e.order) {
+      if (before.includes(e.id)) card.guess = delayed.filter(id => id[0] === e.id[0]);
+      else if (t.level >= 11 && !prompts.length) card.guess = delayed;
+    }
+    t.follow = undefined;
   }
   advance(t,e);
   return signal ?? e.type;
