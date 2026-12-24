@@ -86,7 +86,8 @@ function preview(t,e) {
     for (const [i,c] of view.hands[seat].entries()) {
       const original = t.hands[seat][i];
       const actual = original.id;
-      if (c.task && !original.task && (!t.ready(actual) || (c.task.need !== actual &&
+      const accepts = c.task?.need ? c.task.need === actual : c.guess?.includes(actual);
+      if (c.task && !original.task && (!t.ready(actual) || (!accepts &&
           (t.level < 11 || seat !== (t.me+1)%t.n || c.task.kind !== 'finesse')))) return -200;
       if (c.trash && !original.trash && !t.dead(actual)) return -200;
       if (c.guess?.length && c.guess.every(id => t.ready(id)) && !t.ready(actual)) {
@@ -165,6 +166,8 @@ export function choose(t) {
           (t.level >= 10 && blind(other)?.id === id && single(c.possible))) return discard(c);
     }
   }
+  // Cash in an aging one before another speculative sequence can strand it.
+  if (ones.length && ones[0].possible.some(id => t.dead(id))) return play(ones[0]);
   if (best?.score >= 40 && !t.end && (t.tokens > 1 || !plays.length)) return best.e;
   if (ones.length) return play(ones[0]);
   if (plays.length) return play(plays[0]);

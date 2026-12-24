@@ -45,7 +45,7 @@ A section such as `#38 possible R4/G4/P4, infer R4, prompt, playable, PLAY` desc
 
 ## Replay regression checks
 
-Run `node --test test/replay.test.js test/notes.test.js`. The [fixture](test/fixtures/2109233.json) contains the deck and actions from [Hanab Live game 2109233](https://hanab.live/replay/2109233), with player names and notes omitted. Tests replay the recorded prefix separately for each seat, hide private draws and check the original strike and alternative successful prompt independently. These checks do not predict the final score of a different game.
+Run `node --test test/replay.test.js test/notes.test.js`. The [fixtures](test/fixtures) contain standard decks and recorded moves without player names or notes. [Game 2109233](https://hanab.live/replay/2109233) covers prompts, tempo and strike recovery. [Game 2109272](https://hanab.live/replay/2109272) covers the focused two after a self-finesse, an already playable one and a bluff with both copies of the apparent connector visible. Tests replay the recorded prefix separately for each seat, hide private draws and check the original strike and alternative successful prompt independently. These checks do not predict the final score of a different game.
 
 ## How decisions work
 
@@ -63,10 +63,10 @@ Level 11, standard deck, seeds 1000–1099 at each table size. Each three-strike
 
 | Players | Games | Mean out of 25 | Perfect | Three strikes |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 100 | 20.43 | 9 | 0 |
-| 3 | 100 | 19.40 | 5 | 9 |
-| 4 | 100 | 18.07 | 1 | 12 |
-| 5 | 100 | 15.78 | 0 | 17 |
+| 2 | 100 | 21.05 | 15 | 0 |
+| 3 | 100 | 20.74 | 8 | 5 |
+| 4 | 100 | 17.84 | 2 | 16 |
+| 5 | 100 | 14.29 | 0 | 26 |
 
 ```sh
 for n in 2 3 4 5; do node src/simulate.js "$n" 100 1000 11; done

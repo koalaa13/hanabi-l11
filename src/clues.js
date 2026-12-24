@@ -46,6 +46,9 @@ export function route(t, from, to, target, exclude = []) {
       const free = available.filter(c => !protectedCard(c));
       const first = prompt ?? free[0];
       if (!first || !first.possible.includes(need)) continue;
+      // Public clue constraints can still allow a card whose copies we see.
+      // Never build a hidden connector out of an exhausted identity.
+      if (!first.id && !t.options(first).includes(need)) continue;
       if (first.id === need || (!first.id && (t.level >= 2 || !path.some(x => !x.card.id)))) {
         candidates.push([{p, card:first, need, kind:prompt ? 'prompt' : 'finesse'}]);
       }
@@ -182,7 +185,7 @@ export function readClue(t,e) {
   if (t.level >= 11 && to !== next && card.id && !first?.id && first &&
       goals.some(id => t.ready(step(id,-1))) && !routes.length &&
       !t.hands[next].some(c => c.task || (c.marked && c.possible.includes(step(card.id,-1))))) {
-    const playable = first.possible.filter(id => t.ready(id));
+    const playable = t.options(first).filter(id => t.ready(id));
     if (playable.length) {
       promise(first,playable);
       first.task = {kind:'bluff',since:t.turn};
@@ -197,7 +200,12 @@ export function readClue(t,e) {
   if (t.level >= 10 && path[0].p !== next && path[0].kind === 'finesse' &&
       t.hands[from].some(c => c.marked && c.id === path[0].need && c.possible.length > 1))
     path[0].kind = 'certain';
-  const chain = {from,to,focus:card.order,options,path,created:t.turn};
+  // A rank clue can imply the same blind slot in several suits. Keep
+  // the alternatives until that physical card is revealed.
+  const self = path[0].kind === 'finesse' && path[0].p === to && !path[0].card.id;
+  const alternatives = self ? routes.filter(r => r.path.length === path.length &&
+    r.path[0].card.order === path[0].card.order && r.path[0].kind === 'finesse') : [];
+  const chain = {from,to,focus:card.order,options,path,created:t.turn,alternatives};
   t.waiting.push(chain);
   activate(t,chain);
   return path[0].kind;
@@ -207,8 +215,10 @@ function activate(t,chain) {
   const first = chain.path[0];
   if (!first) return;
   const {card,need,kind} = first;
-  card.task = {need,kind,since:chain.created};
-  promise(card,[need]);
+  const needs = chain.alternatives?.length > 1
+    ? [...new Set(chain.alternatives.map(r => r.path[0].need))] : [need];
+  card.task = {need:needs.length === 1 ? need : undefined,kind,since:chain.created};
+  promise(card,needs);
 }
 
 // A failed connection invalidates the inferred play, not the clue itself.
@@ -227,7 +237,17 @@ export function advance(t,e) {
       chain.path[0].card.task = undefined;
       continue;
     }
-    const head = chain.path[0];
+    let head = chain.path[0];
+    if (chain.alternatives?.length && head.card.order === e.order && e.type === 'play') {
+      const connected = chain.alternatives.filter(r => r.path[0].need === e.id);
+      if (connected.length) {
+        const focus = t.hands[chain.to].find(c => c.order === chain.focus);
+        if (focus) promise(focus,connected.map(r => r.id));
+        chain.path = connected[0].path;
+        head = chain.path[0];
+      }
+      chain.alternatives = undefined;
+    }
     if (t.level >= 11 && e.type === 'play' && e.p === (chain.from+1)%t.n &&
         chain.created+1 === t.turn && head.p !== e.p && head.p === chain.to &&
         chain.path.length === 1 && !head.card.marked) {
@@ -274,6 +294,7 @@ export function advance(t,e) {
       }
       continue;
     }
+    chain.alternatives = undefined;
     chain.path.shift();
     if (chain.path.length) {
       activate(t,chain);

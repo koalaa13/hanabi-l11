@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import latest from './fixtures/2109272.json' with {type:'json'};
 import game from './fixtures/2109233.json' with {type:'json'};
 import {Table, chop, focus, suits} from '../src/cards.js';
 import {decode, encode} from '../src/live.js';
@@ -10,6 +11,10 @@ import {classify} from '../src/clues.js';
 // Replay recorded actions, not policy decisions. Later regressions must remain
 // testable even when an earlier decision would now take us down another branch.
 function before(turn, seat=(turn-1)%game.seats) {
+  return replay(game,turn,seat);
+}
+
+function replay(game,turn,seat=(turn-1)%game.seats) {
   const t = new Table(game.seats,seat);
   let cursor=0;
   const draw=p=>{
@@ -96,4 +101,39 @@ test('2109233 / 27–29: the red prompt leaves a play instead of a blue five dis
   observe(t,{type:'draw',p:0,order:30,id:'B1'});
   assert.deepEqual(choose(t),{type:'play',order:25});
   assert.equal(t.lost.B5,0);
+});
+
+test('2109272 / 4: self-finesse keeps plausible suits, then locks only the focused two',()=>{
+  const t=replay(latest,4);
+  const [first,,focus,other]=t.hands[0];
+  assert.equal(first.order,4);
+  // The intervening player has a visible green one in finesse position.
+  assert.equal(t.hands[2][0].id,'G1');
+  assert.deepEqual(t.beliefs(first),['R1','Y1','B1','P1']);
+  assert.deepEqual(choose(t),{type:'play',order:4});
+  observe(t,{type:'play',p:0,id:'R1',order:4});
+  assert.deepEqual(t.beliefs(focus),['R2']);
+  assert.ok(t.beliefs(other).length>1);
+});
+test('2109272 / 7: the original one remains playable without a second clue',()=>{
+  const t=replay(latest,7);
+  const recipient=replay(latest,7,1);
+  assert.ok(recipient.playable(recipient.hands[1].find(c=>c.order===6)));
+  assert.deepEqual(choose(t),{type:'play',order:2});
+});
+test('2109272 / 10–11: blind-play a known bluff when both blue twos are visible',()=>{
+  const t=replay(latest,10);
+  assert.deepEqual(encode(choose(t)),latest.actions[9]);
+  const bob=replay(latest,11);
+  const slot=bob.hands[1][0];
+  assert.equal(slot.order,17);
+  assert.ok(!bob.options(slot).includes('B2'));
+  assert.equal(slot.task.kind,'bluff');
+  assert.deepEqual(bob.beliefs(slot),['R2','Y1','G2','P1']);
+  assert.deepEqual(choose(bob),{type:'play',order:17});
+});
+test('2109272 / 13: the focused red two survives the recorded missed bluff',()=>{
+  const t=replay(latest,13);
+  assert.deepEqual(t.beliefs(t.hands[0][2]),['R2']);
+  assert.deepEqual(choose(t),{type:'play',order:2});
 });

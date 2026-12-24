@@ -76,6 +76,12 @@ export class Table {
   beliefs(c) {
     const facts = this.options(c);
     const narrowed = facts.filter(id => c.guess?.includes(id));
+    // Good Touch: an unresolved one stays playable as other suits start.
+    // Keep the hard possibilities in case a later clue contradicts this.
+    if (c.one && !c.hold && narrowed.length > 1) {
+      const live = narrowed.filter(id => this.ready(id));
+      if (live.length) return live;
+    }
     return narrowed.length ? narrowed : facts;
   }
   useless(c) {

@@ -218,3 +218,35 @@ test('L11: no color self-bluff, no queued bluff',()=>{
   queued.hands[1][1].task={kind:'finesse',need:'P1'};
   assert.equal(clue(queued,0,2,'R',0),'unresolved');
 });
+
+test('L2: a revealed blue one resolves a rank self-finesse without assuming red first',()=>{
+  const t=position(['Y4','- - - -'],2);
+  clue(t,0,1,'2',1,2);
+  const [first,focus,other]=t.hands[1];
+  assert.ok(t.beliefs(first).includes('B1'));
+  act(t,1,0,'B1');
+  assert.deepEqual(t.beliefs(focus),['B2']);
+  assert.ok(t.playable(focus));
+  assert.ok(!t.playable(other));
+  assert.equal(t.waiting.length,0);
+});
+
+test('L3: another suit starting does not erase a one, an explicit duplicate is trash',()=>{
+  const t=position(['Y1','- -'],3);
+  clue(t,0,1,'1',0);
+  act(t,0,0,'Y1');
+  const c=t.hands[1][0];
+  assert.ok(t.playable(c));
+  assert.ok(c.possible.includes('Y1'));
+  assert.ok(!t.beliefs(c).includes('Y1'));
+  clue(t,0,1,'Y',0);
+  assert.equal(t.playable(c),false);
+  assert.equal(t.useless(c),true);
+});
+
+test('L10: do not finesse an exhausted identity when bluffs are disabled',()=>{
+  const t=position(['B2 B2','- -','B3 P5'],10);
+  t.stacks.B=1;
+  assert.equal(clue(t,0,2,'B',0),'unresolved');
+  assert.equal(t.hands[1][0].task,undefined);
+});
