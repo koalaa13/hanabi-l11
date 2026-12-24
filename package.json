@@ -1,0 +1,11 @@
+{
+  "name": "hanabi-l11",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/start.js",
+    "simulate": "node src/simulate.js",
+    "test": "node --test"
+  }
+}

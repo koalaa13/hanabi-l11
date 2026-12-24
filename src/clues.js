@@ -1,0 +1,261 @@
+import { blind, chop, focus, matches, protectedCard, rank, step } from './cards.js';
+
+// A bluff can skip one missing rank. Higher ranks in the gap must
+// already be accounted for by prompts, never by another blind play.
+export function bridge(t,from,to,id,excluded) {
+  const start = t.stacks[id[0]]+2;
+  if (rank(id)<start) return;
+  const path = [];
+  for (let r=start;r<rank(id);r++) {
+    const need = id[0]+r;
+    const candidates = t.seats(from).flatMap(p => t.hands[p]
+      .filter(c => c.marked && !excluded.includes(c.order) && !c.trash &&
+        !path.some(x => x.card === c) && (c.id ? c.id === need : c.possible.includes(need)))
+      .map(card => ({p,card,need,kind:'prompt'})));
+    const exact = candidates.find(x => x.card.id === need);
+    if (!exact && candidates.length !== 1) return;
+    path.push(exact ?? candidates[0]);
+  }
+  return path;
+}
+
+function promise(card, choices) {
+  const prior = choices.filter(id => card.guess?.includes(id));
+  card.guess = prior.length ? prior : choices;
+  card.hold = false;
+}
+
+// Search in turn order, preserving the original card orders across later draws.
+// A visible match wins over a speculative blind play.
+export function route(t, from, to, target, exclude = []) {
+  const seats = t.seats(from);
+  const path = [];
+  const used = new Set(exclude);
+  const enrolled = t.waiting.flatMap(w => w.path.map(x => x.card.order));
+  if (t.level >= 5) for (const order of enrolled) used.add(order);
+  const depth = rank(target)-t.stacks[target[0]]-1;
+  if (depth <= 0 || (t.level < 2 && depth > 1)) return [];
+  for (let i=depth; i>0; i--) {
+    const need = step(target,-i);
+    const candidates = [];
+    for (const p of seats) {
+      if (t.level < 2 && seats.indexOf(p) >= seats.indexOf(to)) continue;
+      const available = t.hands[p].filter(c => !used.has(c.order));
+      const prompt = available.findLast(c => c.marked && !c.trash && c.possible.includes(need) &&
+        (!c.guess?.length || c.guess.includes(need)));
+      const free = available.filter(c => !protectedCard(c));
+      const first = prompt ?? free[0];
+      if (!first || !first.possible.includes(need)) continue;
+      if (first.id === need || (!first.id && (t.level >= 2 || !path.some(x => !x.card.id)))) {
+        candidates.push([{p, card:first, need, kind:prompt ? 'prompt' : 'finesse'}]);
+      }
+      if (t.level >= 5 && first.id && first.id !== need && t.ready(first.id)) {
+        const sequence = prompt ? [prompt,...free] : free;
+        const at = sequence.findIndex(c => c.id === need);
+        if (at > 0 && sequence.slice(0,at).every(c => t.ready(c.id))) {
+          candidates.push(sequence.slice(0,at+1).map((card,k) => ({
+            p, card, need:card.id, kind:k === at ? 'finesse' : prompt ? 'hidden' : 'layer'
+          })));
+        }
+      }
+    }
+    const cost = a => (a[0].card.id ? 0 : 10) + (a[0].kind === 'prompt' ? 0 : 1) + a.length;
+    const best = candidates.sort((a,b) => cost(a)-cost(b))[0];
+    if (!best) return [];
+    path.push(...best);
+    for (const x of best) used.add(x.card.order);
+  }
+  return path;
+}
+
+export function classify(t, e) {
+  const {from,to,clue,orders} = e;
+  const hand = t.hands[to];
+  const f = focus(hand,orders);
+  const {edge,fresh,touched,card} = f;
+  const remaining = c => c.possible.filter(id => matches(id,clue));
+  const result = (kind, main=card) => ({...f,card:main,kind});
+  const stall = t.stall(from);
+  if (t.level >= 3 && touched.some(c => c.marked && (
+    (c.guess?.length && !c.guess.some(id => matches(id,clue))) ||
+    (!t.useless(c) && remaining(c).every(id => t.dead(id)))))) return result('fix');
+  if (t.level >= 4 && !t.end && fresh.length && fresh.every(c => remaining(c).every(id => t.dead(id))))
+    return result('trash-move',fresh.at(-1));
+  if (card === edge && (clue === '2' || clue === '5')) return result('save');
+  if (t.level >= 2 && clue === '5' && fresh.length && !remaining(card).every(id => t.ready(id))) {
+    if (t.level >= 4 && !t.end && !stall && hand.filter(c => !protectedCard(c)).at(-2) === fresh.at(-1))
+      return result('five-move',fresh.at(-1));
+    if (stall) return result('five-stall');
+  }
+  if (!fresh.length && t.level >= 6) {
+    const tempo = touched.filter(c => remaining(c).some(id => t.ready(id)) && !t.playable(c));
+    if (tempo.length === 1 && !stall && !t.end && !card.moved) return result('tempo-move',tempo[0]);
+    if (tempo.length || touched.some(c => t.playable(c))) return result('tempo',tempo[0] ?? card);
+    if (!touched.some(c => c.moved)) return result('fill');
+  }
+  if (t.tokens === 8 && card === edge && clue === '4' && !remaining(card).some(id => t.ready(id))) return result('stall-save');
+  const choices = remaining(card).filter(id => !t.dead(id));
+  if (card === edge && choices.some(id => t.last(id) && !t.ready(id) && rank(id) !== 5))
+    return result('critical');
+  if (t.level >= 9 && ((stall === 3 && edge === card) || (stall === 4 && card !== hand[0])) &&
+      !choices.some(id => t.ready(id))) return result('stall-save');
+  return result('play');
+}
+
+export function readClue(t,e) {
+  const {from,to,clue,orders} = e;
+  const hand = t.hands[to];
+  const {kind,card,edge,touched,fresh} = classify(t,e);
+  for (const c of hand) {
+    const hit = touched.includes(c);
+    c.possible = c.possible.filter(id => matches(id,clue) === hit);
+    if (c.guess) c.guess = c.guess.filter(id => c.possible.includes(id));
+    if (!hit) continue;
+    c.marked = true;
+    if (kind === 'fix') {
+      c.hold = true;
+      c.guess = undefined;
+      c.task = undefined;
+    }
+    if (clue === '1' && t.level >= 3 && kind !== 'fix') {
+      c.one = true;
+      c.chopFocus ||= c === edge;
+      promise(c,c.possible.filter(id => t.ready(id)));
+    }
+  }
+  if (kind === 'trash-move') {
+    for (const c of hand.slice(hand.indexOf(card)+1)) if (!protectedCard(c)) c.moved = true;
+    for (const c of fresh) c.trash = true;
+  }
+  if (kind === 'five-move' || kind === 'tempo-move') t.move(to);
+  if (kind === 'save' || kind === 'critical' || kind === 'stall-save') {
+    const save = card.possible.filter(id => !t.dead(id) && (kind !== 'critical' || t.last(id) || t.ready(id)));
+    promise(card,save);
+  }
+  if (!['play','tempo','tempo-move'].includes(kind)) return kind;
+  const possible = t.options(card).filter(id => !t.dead(id));
+  const direct = possible.filter(id => t.ready(id));
+  if (!card.id || t.ready(card.id)) {
+    if (direct.length) {
+      const next = (from+1)%t.n;
+      const candidate = blind(t.hands[next]);
+      if (!card.id && next !== to && candidate && t.ready(candidate.id)) {
+        const delayed = possible.filter(id => (t.ready(step(id,-1)) ||
+          (t.level >= 11 && bridge(t,from,to,id,orders))) &&
+          !t.seats(from).some(p => t.hands[p].some(c => c.marked && c.id === id)));
+        const before = delayed.map(id => id[0]+(t.stacks[id[0]]+1));
+        t.follow = {card,order:candidate.order,before,delayed,expires:t.turn+1};
+      }
+      promise(card,direct);
+      return kind;
+    }
+  }
+  const goals = card.id ? [card.id] : possible;
+  const routes = goals.map(id => ({id,path:route(t,from,to,id,orders)}))
+    .filter(r => r.path.length).sort((a,b) => a.path.length-b.path.length);
+  const next = (from+1)%t.n;
+  const first = blind(t.hands[next]);
+  const linked = t.level >= 11 && card.id && bridge(t,from,to,card.id,orders);
+  if (linked?.length && !routes.length && first?.id && t.ready(first.id) && first.id[0] !== card.id[0] &&
+      next !== to && !t.hands[next].some(c => c.task || (c.marked && c.possible.includes(card.id[0]+(t.stacks[card.id[0]]+1))))) {
+    for (const x of linked) promise(x.card,[x.need]);
+    promise(first,[first.id]);
+    first.task = {kind:'bluff',since:t.turn};
+    promise(card,[card.id]);
+    return 'bluff';
+  }
+  const bluff = t.level >= 11 && first && !orders.includes(first.order) &&
+    (next !== to || /[1-5]/.test(clue)) && !t.hands[next].some(c => c.task || (c.marked && goals.some(id => c.possible.includes(step(id,-1))))) &&
+    goals.some(id => t.ready(step(id,-1))) && first.id && t.ready(first.id) &&
+    !goals.some(id => step(id,-1) === first.id);
+  if (t.level >= 11 && to !== next && card.id && !first?.id && first &&
+      goals.some(id => t.ready(step(id,-1))) && !routes.length &&
+      !t.hands[next].some(c => c.task || (c.marked && c.possible.includes(step(card.id,-1))))) {
+    const playable = first.possible.filter(id => t.ready(id));
+    if (playable.length) {
+      promise(first,playable);
+      first.task = {kind:'bluff',since:t.turn};
+      return 'bluff';
+    }
+  }
+  if (!routes.length && !bluff) return 'unresolved';
+  const path = routes[0]?.path ?? [{p:next,card:first,need:first.id,kind:'bluff'}];
+  const options = routes.length ? routes.filter(r => r.path.length === path.length).map(r => r.id)
+    : goals.filter(id => t.ready(step(id,-1)));
+  promise(card,options);
+  if (t.level >= 10 && path[0].p !== next && path[0].kind === 'finesse' &&
+      t.hands[from].some(c => c.marked && c.id === path[0].need && c.possible.length > 1))
+    path[0].kind = 'certain';
+  const chain = {from,to,focus:card.order,options,path,created:t.turn};
+  t.waiting.push(chain);
+  activate(t,chain);
+  return path[0].kind;
+}
+
+function activate(t,chain) {
+  const first = chain.path[0];
+  if (!first) return;
+  const {card,need,kind} = first;
+  card.task = {need,kind,since:chain.created};
+  promise(card,[need]);
+}
+
+export function advance(t,e) {
+  const keep = [];
+  for (const chain of t.waiting) {
+    if (chain.focus === e.order) {
+      chain.path[0].card.task = undefined;
+      continue;
+    }
+    const head = chain.path[0];
+    if (t.level >= 11 && e.type === 'play' && e.p === (chain.from+1)%t.n &&
+        chain.created+1 === t.turn && head.p !== e.p && head.p === chain.to &&
+        chain.path.length === 1 && !head.card.marked) {
+      head.card.task = head.card.guess = undefined;
+      const focus = t.hands[chain.to].find(c => c.order === chain.focus);
+      if (focus) focus.guess = focus.possible.filter(id => t.ready(step(id,-1)) || step(id,-1) === e.id);
+      continue;
+    }
+    if (head.card.order !== e.order && !(e.type === 'play' && e.id === head.need)) {
+      if (head.p === e.p && e.type === 'discard' && !head.card.marked) {
+        // If an earlier player passed, a later copy can be the intended connector.
+        const seats = t.seats(chain.from);
+        const later = seats.slice(seats.indexOf(head.p)+1).filter(p => p !== chain.to);
+        const alternate = later.map(p => ({p,card:blind(t.hands[p])})).find(({card}) =>
+          card && card.order !== e.order && (card.id ? card.id === head.need : card.possible.includes(head.need)));
+        head.card.task = head.card.guess = undefined;
+        if (t.level >= 5 && alternate) {
+          Object.assign(head,alternate);
+          activate(t,chain);
+          keep.push(chain);
+        }
+        continue;
+      }
+      keep.push(chain);
+      continue;
+    }
+    head.card.task = undefined;
+    if (e.type !== 'play') continue;
+    if (e.id !== head.need && head.kind !== 'bluff') {
+      const isBluff = t.level >= 11 && head.p === (chain.from+1)%t.n &&
+        chain.created+1 === t.turn && head.kind === 'finesse' &&
+        chain.path.slice(1).every(x => x.kind === 'prompt');
+      if (isBluff) for (const x of chain.path.slice(1)) promise(x.card,[x.need]);
+      if (!isBluff && t.level >= 5) {
+        const next = t.hands[head.p].find(c => !protectedCard(c) && c.order !== chain.focus);
+        if (next && next.possible.includes(head.need)) {
+          head.card = next;
+          activate(t,chain);
+          keep.push(chain);
+        }
+      }
+      continue;
+    }
+    chain.path.shift();
+    if (chain.path.length) {
+      activate(t,chain);
+      keep.push(chain);
+    }
+  }
+  t.waiting = keep;
+}

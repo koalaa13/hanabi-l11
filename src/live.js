@@ -1,0 +1,133 @@
+import { Table, suits } from './cards.js';
+import { observe } from './events.js';
+import { choose } from './choose.js';
+
+export function encode(action) {
+  if (action.type !== 'clue') return {type:action.type, order:action.order};
+  const color = suits.indexOf(action.clue);
+  const clue = color < 0 ? {type:'rank',rank:Number(action.clue)} : {type:'color',color};
+  return {type:'clue',receiverIndex:action.to,clue};
+}
+
+export function decode(event,seat) {
+  const {type,playerIndex:p,order,identity,clue} = event;
+  if (type === 'clue') return {
+    type,from:p,to:event.receiverIndex,orders:event.orders,
+    clue:clue.type === 'color' ? suits[clue.color] : String(clue.rank)
+  };
+  if (type === 'draw' && p === seat) return {type,p,order};
+  if (!identity || !['play','discard','misplay','draw'].includes(type)) throw Error('Unsupported event');
+  return {type,p,order,id:suits[identity.suitIndex]+identity.rank};
+}
+
+export class Match {
+  constructor(setup,level) {
+    if (setup.mode.type !== 'playing' || setup.options.variantRecipe !== 'r-y-g-b-p' || setup.deckCards)
+      throw Error('Expected a standard five-suit game');
+    this.initial = [setup.playerNames.length,setup.mode.ourPlayerIndex,level];
+    this.sent = -1;
+  }
+  update(events,reset=false) {
+    if (reset) this.table = new Table(...this.initial);
+    const t = this.table;
+    if (!t || this.finished) return;
+    const boundary = events.findLast(e => e.type === 'turn');
+    if (events.some(e => e.type === 'gameOver') || (boundary && boundary.currentPlayerIndex == null)) {
+      this.finished = true;
+      return;
+    }
+    if (!reset && boundary && boundary.turn <= this.lastBoundary) return;
+    if (!reset && !boundary && events.every(e => e.type === "draw" && e.order < 50-t.left)) return;
+    for (const e of events) if (e.type !== 'turn') observe(t,decode(e,t.me));
+    if (!boundary && !reset) return;
+    this.lastBoundary = boundary?.turn ?? 0;
+    if ((boundary?.currentPlayerIndex ?? 0) !== t.me || t.turn <= this.sent) return;
+    this.sent = t.turn;
+    return encode(choose(t));
+  }
+}
+
+export class Lobby {
+  constructor(send,owners,level=11) {
+    this.send = send;
+    this.owners = new Set(owners);
+    this.level = level;
+    this.tables = new Map();
+    this.pending = new Map();
+    this.serial = 0;
+  }
+  request(request,data,done) {
+    const id = ++this.serial;
+    if (done) this.pending.set(id,done);
+    this.send({id,request,data});
+  }
+  message({kind,text}) {
+    if (kind.type !== 'private' || kind.recipient !== this.name || kind.author.type !== 'user') return;
+    const recipient = kind.author.username;
+    if (!this.owners.has(recipient)) return;
+    const reply = text => this.request('chatPm',{recipient,text});
+    if (text === '/settings') return reply('H-Group level '+this.level+' / No Variant');
+    if (text === '/leave' && this.active != null && !this.started)
+      return this.request('tableLeave',{tableId:this.active});
+    if (!/^\/join( |$)/.test(text)) return;
+    if (this.active != null || this.joining) return reply('Already seated or joining.');
+    const table = [...this.tables.values()].find(t => t.phase.type === 'pregame' && t.playerNames.includes(recipient));
+    if (!table || table.settings.maxPlayers <= table.playerNames.length) return reply('Please open a seat first.');
+    if (table.settings.options.variantRecipe !== 'r-y-g-b-p') return reply('Please select No Variant.');
+    const data = {tableId:table.tableId};
+    if (table.passwordProtected) {
+      data.password = text.slice(6);
+      if (!data.password) return reply('Use /join PASSWORD privately.');
+    }
+    this.joining = true;
+    this.request('tableJoin',data,(_,err) => {
+      this.joining = false;
+      if (err) reply('The server declined the invitation.');
+    });
+  }
+  receive(frame) {
+    const {event,data,reply,error} = frame;
+    if (reply != null) {
+      const callback = this.pending.get(reply);
+      this.pending.delete(reply);
+      if (callback) callback(data,error);
+      else if (error) console.error('Request failed',reply,error.code);
+      return;
+    }
+    const tableId = data?.tableId;
+    switch (event) {
+      case 'welcome':
+        this.name = data.username;
+        for (const t of data.tables) this.tables.set(t.tableId,t);
+        if (data.playingAtTables.length) this.request('tableReattend',{tableId:data.playingAtTables[0]});
+        return;
+      case 'table': this.tables.set(tableId,data); return;
+      case 'tableRemoved': this.tables.delete(tableId); return;
+      case 'chat': this.message(data); return;
+      case 'tableJoined':
+        if (data.stage === 'replay') return this.request('tableUnattend',{tableId});
+        if (this.active != null && this.active !== tableId) return;
+        this.active = tableId;
+        if (data.stage === 'pregame' || this.started) return;
+        this.started = true;
+        this.request('gameInitLoad',{tableId},(setup,err) => {
+          if (tableId !== this.active) return;
+          if (err) throw Error('Could not load game');
+          this.match = new Match(setup,this.level);
+          this.request('gameStateLoad',{tableId});
+        });
+        return;
+    }
+    if (tableId == null || tableId !== this.active) return;
+    if (event === 'tableLeft' || event === 'gameFinished') {
+      this.active = this.match = undefined;
+      this.started = false;
+      if (event === 'gameFinished') this.request('tableUnattend',{tableId});
+    } else if (this.match && (event === 'gameState' || event === 'gameEvent')) {
+      const load = event === 'gameState';
+      const action = this.match.update(data.events,load);
+      if (load) this.request('gameLoaded',{tableId});
+      if (action) this.request('playerAction',{tableId,action});
+    }
+  }
+}
