@@ -2,7 +2,7 @@
 
 Independent, deterministic players for [Hanab Live](https://hanab.live/lobby). The engine targets [H-Group levels 1–11](https://hanabi.github.io/learning-path) in **No Variant**, for two to five players. This is an experimental implementation. It can make mistakes, particularly when a clue has several plausible explanations.
 
-The client, convention engine, simulator and tests use only Node.js built-ins. There are no package dependencies, external engines, imported game data, training sets or inference services. Each account has separate state. The standard deck is constructed locally.
+The client, convention engine, simulator and tests use only Node.js built-ins. There are no package dependencies, external engines, training sets or inference services. Each account has separate state. The standard deck is constructed locally.
 
 ## Try a game offline
 
@@ -35,7 +35,17 @@ Arguments are player count, number of games, first seed and level. Local seeds d
 
 Only private commands from the allowlist are accepted. Each account handles one table. Start the game after the seats fill. Restart the process after a disconnect to reattend the first active game. Keep the same level when rejoining. The client leaves the replay at game end.
 
-The network adapter is tested with simulated server frames and a mocked login. Live play with real accounts has not been verified. Test at a private, untimed table first.
+## Reading bot notes in replays
+
+Open a completed game and inspect the notes on a card. Each bot writes under its own username. During play, other players cannot see these notes. Spectators with access to notes may see them. The engine never reads notes to make a decision.
+
+A section such as `#38 possible R4/G4/P4, infer R4, prompt, playable, PLAY` describes the bot's view going into turn 38. The letters stand for red, yellow, green, blue and purple. `known` and `possible` reflect card constraints and visible copies. `infer` is a convention-based hypothesis. `playable` describes a belief, while `PLAY` or `DISCARD` reports the selected action. `hold` suspends a previous play inference. The giver can also write a clue interpretation such as `#14 gave P: bluff` on another player's focus card.
+
+[Notes](src/notes.js) follow the physical card across draws. The client sends changes only and keeps the latest complete turn sections within the server's 300-character limit per card and author. Reconnecting restores existing notes. Completed games cannot be annotated retroactively.
+
+## Replay regression checks
+
+Run `node --test test/replay.test.js test/notes.test.js`. The [fixture](test/fixtures/2109233.json) contains the deck and actions from [Hanab Live game 2109233](https://hanab.live/replay/2109233), with player names and notes omitted. Tests replay the recorded prefix separately for each seat, hide private draws and check the original strike and alternative successful prompt independently. These checks do not predict the final score of a different game.
 
 ## How decisions work
 
@@ -53,10 +63,10 @@ Level 11, standard deck, seeds 1000–1099 at each table size. Each three-strike
 
 | Players | Games | Mean out of 25 | Perfect | Three strikes |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 100 | 20.02 | 7 | 0 |
-| 3 | 100 | 19.74 | 5 | 7 |
-| 4 | 100 | 19.01 | 1 | 7 |
-| 5 | 100 | 14.58 | 0 | 23 |
+| 2 | 100 | 20.43 | 9 | 0 |
+| 3 | 100 | 19.40 | 5 | 9 |
+| 4 | 100 | 18.07 | 1 | 12 |
+| 5 | 100 | 15.78 | 0 | 17 |
 
 ```sh
 for n in 2 3 4 5; do node src/simulate.js "$n" 100 1000 11; done

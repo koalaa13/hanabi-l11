@@ -1,6 +1,7 @@
 import { Table, suits } from './cards.js';
 import { observe } from './events.js';
 import { choose } from './choose.js';
+import { Notebook, clueNote } from './notes.js';
 
 export function encode(action) {
   if (action.type !== 'clue') return {type:action.type, order:action.order};
@@ -21,6 +22,7 @@ export function decode(event,seat) {
 }
 
 export class Match {
+  notebook = new Notebook();
   constructor(setup,level) {
     if (setup.mode.type !== 'playing' || setup.options.variantRecipe !== 'r-y-g-b-p' || setup.deckCards)
       throw Error('Expected a standard five-suit game');
@@ -28,6 +30,7 @@ export class Match {
     this.sent = -1;
   }
   update(events,reset=false) {
+    this.notes = [];
     if (reset) this.table = new Table(...this.initial);
     const t = this.table;
     if (!t || this.finished) return;
@@ -38,12 +41,23 @@ export class Match {
     }
     if (!reset && boundary && boundary.turn <= this.lastBoundary) return;
     if (!reset && !boundary && events.every(e => e.type === "draw" && e.order < 50-t.left)) return;
-    for (const e of events) if (e.type !== 'turn') observe(t,decode(e,t.me));
+    let given;
+    for (const event of events) {
+      if (event.type === 'turn') continue;
+      const e = decode(event,t.me);
+      const note = !reset && clueNote(t,e);
+      const kind = observe(t,e);
+      if (note) given = {...note,kind};
+    }
     if (!boundary && !reset) return;
     this.lastBoundary = boundary?.turn ?? 0;
-    if ((boundary?.currentPlayerIndex ?? 0) !== t.me || t.turn <= this.sent) return;
-    this.sent = t.turn;
-    return encode(choose(t));
+    let action;
+    if ((boundary?.currentPlayerIndex ?? 0) === t.me && t.turn > this.sent) {
+      this.sent = t.turn;
+      action = encode(choose(t));
+    }
+    this.notes = this.notebook.collect(t,action,given);
+    return action;
   }
 }
 
@@ -125,8 +139,12 @@ export class Lobby {
       if (event === 'gameFinished') this.request('tableUnattend',{tableId});
     } else if (this.match && (event === 'gameState' || event === 'gameEvent')) {
       const load = event === 'gameState';
+      if (load) this.match.notebook.restore(data.notes ?? [],this.name);
       const action = this.match.update(data.events,load);
       if (load) this.request('gameLoaded',{tableId});
+      // Record the intent while the card is still in hand. Never wait for
+      // the server to acknowledge a note before submitting the move.
+      for (const note of this.match.notes) this.request('note',{tableId,...note});
       if (action) this.request('playerAction',{tableId,action});
     }
   }
