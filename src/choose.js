@@ -1,5 +1,5 @@
 import { blind, chop, matches, oneOrder, protectedCard, rank, single, step } from './cards.js';
-import { classify, route, readClue, bridge } from './clues.js';
+import { classify, route, readClue, bridge, delayedByGiver } from './clues.js';
 
 function assess(t,e) {
   const {from,to,clue,orders} = e;
@@ -34,6 +34,14 @@ function assess(t,e) {
     return saving ? danger+gain : (t.last(id) || rank(id) === 2 ? 16 : -2);
   }
   if (kind === 'tempo' && !t.ready(id)) return -5;
+  const pending = delayedByGiver(t,from,orders);
+  if (pending.get(id[0]) === id) return saving ? danger+gain : -5;
+  // A rank clue cannot guarantee an immediate play if a delayed suit
+  // remains plausible. Prefer a direct color clue in that case.
+  if ([...pending.values()].some(x => matches(x,clue) && card.possible.includes(x))) {
+    if (!t.ready(id)) return -25;
+    return saving ? danger+gain : 16+gain;
+  }
   if (t.ready(id)) {
     if (t.playable(card) && !fresh.length) return -2;
     const ones = clue === '1' ? fresh.length-1 : 0;
@@ -58,7 +66,7 @@ function assess(t,e) {
 }
 
 // Check how the other seats would read a candidate without looking at our hand.
-// The giver cannot participate in their own connection, so unknown giver cards
+// The giver cannot blind-play into their own clue. Unknown giver cards
 // stay hidden in every projection. Card objects are isolated from the live table.
 function preview(t,e) {
   let benefit = 0;
@@ -66,12 +74,27 @@ function preview(t,e) {
     const view = Object.assign(Object.create(Object.getPrototypeOf(t)),t,{
       me:seat, waiting:[], hands:t.hands.map((h,p) => h.map(c => ({...c,id:p===seat ? undefined : c.id})))
     });
-    readClue(view,e);
-    if (seat === e.to && !t.end && !view.loaded(seat)) {
+    const reading = readClue(view,e);
+    if (seat === e.to && reading === 'delayed') {
+      const focus = classify(t,e).card;
+      const received = view.hands[seat].find(c => c.order === focus.order);
+      if (!received.guess?.includes(focus.id)) return -150;
+    }
+    if (seat === e.to && !t.end) {
       const hand = view.hands[seat];
       const exposed = chop(hand);
       const actual = t.hands[seat].find(c => c.order === exposed?.order);
-      if (actual && actual !== chop(t.hands[seat]) && t.last(actual.id)) {
+      const exposesLast = actual && actual !== chop(t.hands[seat]) && t.last(actual.id);
+      if (exposesLast) {
+        // With the last token a receiver who has a play may still have
+        // to scream for the following player. Do not expose a critical
+        // discard in that line when the giver can play instead.
+        const after = (seat+1)%t.n;
+        if (t.tokens === 1 && seat === (t.me+1)%t.n && t.n > 2 &&
+            t.threat(after) && !t.loaded(after) && t.hands[t.me].some(c => t.playable(c)) &&
+            !hand.some(c => view.useless(c))) return -150;
+      }
+      if (exposesLast && !view.loaded(seat)) {
         // A delayed clue can uncover a last copy. Require a real play before
         // the receiver has to discard, including all unresolved focus suits.
         const chain = view.waiting[0];

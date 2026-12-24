@@ -1,12 +1,13 @@
+import game78 from './fixtures/2109278.json' with {type:'json'};
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import latest from './fixtures/2109272.json' with {type:'json'};
+import game72 from './fixtures/2109272.json' with {type:'json'};
 import game from './fixtures/2109233.json' with {type:'json'};
 import {Table, chop, focus, suits} from '../src/cards.js';
 import {decode, encode} from '../src/live.js';
 import {observe} from '../src/events.js';
 import {choose} from '../src/choose.js';
-import {classify} from '../src/clues.js';
+import {classify,delayedByGiver} from '../src/clues.js';
 
 // Replay recorded actions, not policy decisions. Later regressions must remain
 // testable even when an earlier decision would now take us down another branch.
@@ -104,7 +105,7 @@ test('2109233 / 27–29: the red prompt leaves a play instead of a blue five dis
 });
 
 test('2109272 / 4: self-finesse keeps plausible suits, then locks only the focused two',()=>{
-  const t=replay(latest,4);
+  const t=replay(game72,4);
   const [first,,focus,other]=t.hands[0];
   assert.equal(first.order,4);
   // The intervening player has a visible green one in finesse position.
@@ -116,15 +117,15 @@ test('2109272 / 4: self-finesse keeps plausible suits, then locks only the focus
   assert.ok(t.beliefs(other).length>1);
 });
 test('2109272 / 7: the original one remains playable without a second clue',()=>{
-  const t=replay(latest,7);
-  const recipient=replay(latest,7,1);
+  const t=replay(game72,7);
+  const recipient=replay(game72,7,1);
   assert.ok(recipient.playable(recipient.hands[1].find(c=>c.order===6)));
   assert.deepEqual(choose(t),{type:'play',order:2});
 });
 test('2109272 / 10–11: blind-play a known bluff when both blue twos are visible',()=>{
-  const t=replay(latest,10);
-  assert.deepEqual(encode(choose(t)),latest.actions[9]);
-  const bob=replay(latest,11);
+  const t=replay(game72,10);
+  assert.deepEqual(encode(choose(t)),game72.actions[9]);
+  const bob=replay(game72,11);
   const slot=bob.hands[1][0];
   assert.equal(slot.order,17);
   assert.ok(!bob.options(slot).includes('B2'));
@@ -133,7 +134,43 @@ test('2109272 / 10–11: blind-play a known bluff when both blue twos are visibl
   assert.deepEqual(choose(bob),{type:'play',order:17});
 });
 test('2109272 / 13: the focused red two survives the recorded missed bluff',()=>{
-  const t=replay(latest,13);
+  const t=replay(game72,13);
   assert.deepEqual(t.beliefs(t.hands[0][2]),['R2']);
   assert.deepEqual(choose(t),{type:'play',order:2});
+});
+
+test('2109278 / 10: play the known blue two instead of bluffing its successor',()=>{
+  const giver=replay(game78,10);
+  assert.deepEqual(giver.beliefs(giver.hands[0][2]),['B2']);
+  assert.deepEqual(choose(giver),{type:'play',order:3});
+});
+
+test('2109278 / 11: the known blue two already connects, no blind play',()=>{
+  const bob=replay(game78,11);
+  assert.equal(bob.hands[1][0].task,undefined);
+  assert.notDeepEqual(choose(bob),{type:'play',order:9});
+  const receiver=replay(game78,11,2);
+  const blue=receiver.hands[2].find(c=>c.order===13);
+  assert.deepEqual(receiver.beliefs(blue),['B3']);
+  assert.equal(receiver.playable(blue),false);
+  observe(receiver,{type:'play',p:1,order:9,id:'G2'});
+  assert.deepEqual(receiver.beliefs(blue),['B4']);
+});
+
+test('2109278 / 16–17: a known blue two and three allow a delayed blue four',()=>{
+  const giver=replay(game78,16);
+  assert.deepEqual(choose(giver),{type:'play',order:3});
+  const t=replay(game78,17);
+  const focus=t.hands[1].find(c=>c.order===5);
+  assert.deepEqual(t.beliefs(focus),['Y4','B4']);
+  assert.equal(t.playable(focus),false);
+  assert.equal(t.tokens,0);
+});
+
+test('2109278 / 16: a visible unmarked three cannot extend the projected stack',()=>{
+  const t=replay(game78,16,1);
+  const three=t.hands[2].find(c=>c.order===13);
+  assert.equal(delayedByGiver(t,0,[20,5]).get('B'),'B4');
+  three.marked=false;
+  assert.equal(delayedByGiver(t,0,[20,5]).get('B'),'B3');
 });

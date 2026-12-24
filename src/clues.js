@@ -1,4 +1,4 @@
-import { blind, chop, focus, matches, protectedCard, rank, step } from './cards.js';
+import { blind, chop, focus, matches, protectedCard, rank, single, step } from './cards.js';
 
 // A bluff can skip one missing rank. Higher ranks in the gap must
 // already be accounted for by prompts, never by another blind play.
@@ -17,6 +17,32 @@ export function bridge(t,from,to,id,excluded) {
     path.push(exact ?? candidates[0]);
   }
   return path;
+}
+
+// The giver cannot react to their own clue, but their already identified
+// play still advances the expected stack. Count only an unbroken run of
+// marked, identified cards. A visible unmarked card cannot promise a play.
+export function delayedByGiver(t,from,orders) {
+  const known = new Map();
+  for (const [p,hand] of t.hands.entries()) {
+    for (const c of hand) {
+      if (!c.marked || c.trash || c.hold || orders.includes(c.order)) continue;
+      const id = single(c.possible) ?? single(c.guess ?? []);
+      if (!id || (c.id && c.id !== id)) continue;
+      if (!known.has(id) || p === from) known.set(id,p);
+    }
+  }
+  const result = new Map();
+  for (const [suit,top] of Object.entries(t.stacks)) {
+    let n=top+1;
+    let giver=false;
+    while (known.has(suit+n)) {
+      if (known.get(suit+n) === from) giver=true;
+      n++;
+    }
+    if (giver && n <= 5) result.set(suit,suit+n);
+  }
+  return result;
 }
 
 function promise(card, choices) {
@@ -141,6 +167,30 @@ export function readClue(t,e) {
   }
   if (!['play','tempo','tempo-move'].includes(kind)) return kind;
   const possible = t.options(card).filter(id => !t.dead(id));
+  const delayedPlays = delayedByGiver(t,from,orders);
+  const projected = possible.filter(id => delayedPlays.get(id[0]) === id);
+  if (card.id && projected.includes(card.id)) {
+    promise(card,[card.id]);
+    return 'delayed';
+  }
+  if (!card.id && projected.length) {
+    // Retain both immediate and delayed readings of the same rank clue.
+    const choices = possible.filter(id => projected.includes(id) ||
+      (t.ready(id) && !delayedPlays.has(id[0])));
+    promise(card,choices);
+    const next = (from+1)%t.n;
+    const slot = blind(t.hands[next]);
+    if (t.level >= 11 && next !== to && slot && t.ready(slot.id) &&
+        choices.length === 1 && clue === choices[0][0] && rank(choices[0]) < 5) {
+      // If someone nevertheless blind-plays off suit, the bluff target
+      // would be one above the delayed play, not one above the real stack.
+      const higher = step(choices[0],1);
+      if (possible.includes(higher)) t.follow = {
+        card,order:slot.order,before:choices,delayed:[higher],prompts:[],expires:t.turn+1,next
+      };
+    }
+    return 'delayed';
+  }
   const direct = possible.filter(id => t.ready(id));
   if (!card.id || t.ready(card.id)) {
     if (direct.length) {
