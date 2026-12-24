@@ -28,10 +28,10 @@ Arguments are player count, number of games, first seed and level. Local seeds d
 
 | Chat message | Result |
 | --- | --- |
-| `/msg BirdOne /join` | Join the sender's open table |
-| `/msg BirdOne /join PASSWORD` | Join a password-protected table |
-| `/msg BirdOne /settings` | Show the configured level |
-| `/msg BirdOne /leave` | Leave before the game starts |
+| `/pm BirdOne /join` | Join the sender's open table |
+| `/pm BirdOne /join PASSWORD` | Join a password-protected table |
+| `/pm BirdOne /settings` | Show the configured level |
+| `/pm BirdOne /leave` | Leave before the game starts |
 
 Only private commands from the allowlist are accepted. Each account handles one table. Start the game after the seats fill. Restart the process after a disconnect to reattend the first active game. Keep the same level when rejoining. The client leaves the replay at game end.
 
