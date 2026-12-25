@@ -85,7 +85,7 @@ function remove(t,e) {
           (old === edge && t.tokens === 0 && (playing || trash)))) {
         const next = (e.p+1)%t.n;
         const later = (e.p+2)%t.n;
-        const generate = t.n > 2 && !t.tokens && t.threat(later) && !t.loaded(later) && !t.threat(next);
+        const generate = t.n > 2 && !t.tokens && playing && t.emergency(later) && !t.emergency(next);
         if (!generate) t.move(next);
         t.mustClue = next;
         signal = generate ? 'generation' : wasTrash ? 'shout' : 'scream';
@@ -109,6 +109,20 @@ function remove(t,e) {
   return signal ?? e.type;
 }
 
+// A separately clued card accounts for its identity even after it leaves
+// the table. Keep this inference local and reversible on conflicting clues.
+function goodTouch(t,p,ids) {
+  if (p === t.me || !ids.length) return;
+  for (const c of t.hands[t.me]) {
+    if (!c.marked || c.trash || c.hold || c.one || c.task) continue;
+    for (const id of ids) {
+      if (!id || !c.possible.includes(id) || id[1] === '1') continue;
+      c.excluded ??= new Set();
+      c.excluded.add(id);
+    }
+  }
+}
+
 // Both transports feed exactly this stream. No event contains a hidden draw identity.
 export function observe(t,e) {
   if (e.type === 'draw') {
@@ -120,9 +134,16 @@ export function observe(t,e) {
   if (t.follow?.expires < t.turn) t.follow = undefined;
   let result;
   if (e.type === 'clue') {
+    const fresh = t.hands[e.to].filter(c => !c.marked && e.orders.includes(c.order));
     result = readClue(t,e);
+    if (!['fix','trash-move'].includes(result))
+      goodTouch(t,e.to,fresh.filter(c => c.id && !t.dead(c.id)).map(c => c.id));
     t.tokens--;
-  } else result = remove(t,e);
+  } else {
+    const card = t.hands[e.p].find(c => c.order === e.order);
+    if (e.type === 'play' && card?.marked && !card.trash) goodTouch(t,e.p,[e.id]);
+    result = remove(t,e);
+  }
   if (e.type === 'clue' || e.type === 'play') t.danger = undefined;
   if (t.finalTurns != null) t.finalTurns--;
   t.turn++;

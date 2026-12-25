@@ -1,0 +1,539 @@
+{
+  "seats": 3,
+  "deck": [
+    {
+      "suitIndex": 2,
+      "rank": 2
+    },
+    {
+      "suitIndex": 1,
+      "rank": 2
+    },
+    {
+      "suitIndex": 3,
+      "rank": 3
+    },
+    {
+      "suitIndex": 4,
+      "rank": 4
+    },
+    {
+      "suitIndex": 2,
+      "rank": 1
+    },
+    {
+      "suitIndex": 2,
+      "rank": 5
+    },
+    {
+      "suitIndex": 4,
+      "rank": 2
+    },
+    {
+      "suitIndex": 4,
+      "rank": 1
+    },
+    {
+      "suitIndex": 0,
+      "rank": 1
+    },
+    {
+      "suitIndex": 3,
+      "rank": 1
+    },
+    {
+      "suitIndex": 4,
+      "rank": 5
+    },
+    {
+      "suitIndex": 2,
+      "rank": 3
+    },
+    {
+      "suitIndex": 4,
+      "rank": 3
+    },
+    {
+      "suitIndex": 0,
+      "rank": 1
+    },
+    {
+      "suitIndex": 4,
+      "rank": 3
+    },
+    {
+      "suitIndex": 1,
+      "rank": 5
+    },
+    {
+      "suitIndex": 3,
+      "rank": 2
+    },
+    {
+      "suitIndex": 3,
+      "rank": 1
+    },
+    {
+      "suitIndex": 2,
+      "rank": 1
+    },
+    {
+      "suitIndex": 2,
+      "rank": 4
+    },
+    {
+      "suitIndex": 0,
+      "rank": 4
+    },
+    {
+      "suitIndex": 1,
+      "rank": 1
+    },
+    {
+      "suitIndex": 3,
+      "rank": 2
+    },
+    {
+      "suitIndex": 2,
+      "rank": 1
+    },
+    {
+      "suitIndex": 0,
+      "rank": 2
+    },
+    {
+      "suitIndex": 1,
+      "rank": 3
+    },
+    {
+      "suitIndex": 0,
+      "rank": 1
+    },
+    {
+      "suitIndex": 1,
+      "rank": 2
+    },
+    {
+      "suitIndex": 2,
+      "rank": 4
+    },
+    {
+      "suitIndex": 2,
+      "rank": 2
+    },
+    {
+      "suitIndex": 1,
+      "rank": 4
+    },
+    {
+      "suitIndex": 3,
+      "rank": 1
+    },
+    {
+      "suitIndex": 0,
+      "rank": 2
+    },
+    {
+      "suitIndex": 1,
+      "rank": 1
+    },
+    {
+      "suitIndex": 4,
+      "rank": 1
+    },
+    {
+      "suitIndex": 1,
+      "rank": 1
+    },
+    {
+      "suitIndex": 3,
+      "rank": 4
+    },
+    {
+      "suitIndex": 0,
+      "rank": 3
+    },
+    {
+      "suitIndex": 0,
+      "rank": 4
+    },
+    {
+      "suitIndex": 1,
+      "rank": 4
+    },
+    {
+      "suitIndex": 4,
+      "rank": 1
+    },
+    {
+      "suitIndex": 3,
+      "rank": 5
+    },
+    {
+      "suitIndex": 1,
+      "rank": 3
+    },
+    {
+      "suitIndex": 2,
+      "rank": 3
+    },
+    {
+      "suitIndex": 4,
+      "rank": 2
+    },
+    {
+      "suitIndex": 3,
+      "rank": 3
+    },
+    {
+      "suitIndex": 3,
+      "rank": 4
+    },
+    {
+      "suitIndex": 4,
+      "rank": 4
+    },
+    {
+      "suitIndex": 0,
+      "rank": 5
+    },
+    {
+      "suitIndex": 0,
+      "rank": 3
+    }
+  ],
+  "actions": [
+    {
+      "type": "clue",
+      "receiverIndex": 1,
+      "clue": {
+        "type": "rank",
+        "rank": 5
+      }
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 2,
+      "clue": {
+        "type": "rank",
+        "rank": 5
+      }
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 0,
+      "clue": {
+        "type": "rank",
+        "rank": 2
+      }
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 1,
+      "clue": {
+        "type": "rank",
+        "rank": 2
+      }
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 2,
+      "clue": {
+        "type": "color",
+        "color": 0
+      }
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 0,
+      "clue": {
+        "type": "color",
+        "color": 2
+      }
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 1,
+      "clue": {
+        "type": "color",
+        "color": 4
+      }
+    },
+    {
+      "type": "play",
+      "order": 7
+    },
+    {
+      "type": "play",
+      "order": 13
+    },
+    {
+      "type": "play",
+      "order": 4
+    },
+    {
+      "type": "play",
+      "order": 6
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 0,
+      "clue": {
+        "type": "rank",
+        "rank": 1
+      }
+    },
+    {
+      "type": "play",
+      "order": 17
+    },
+    {
+      "type": "discard",
+      "order": 8
+    },
+    {
+      "type": "discard",
+      "order": 11
+    },
+    {
+      "type": "play",
+      "order": 0
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 0,
+      "clue": {
+        "type": "color",
+        "color": 2
+      }
+    },
+    {
+      "type": "play",
+      "order": 21
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 2,
+      "clue": {
+        "type": "color",
+        "color": 3
+      }
+    },
+    {
+      "type": "discard",
+      "order": 9
+    },
+    {
+      "type": "play",
+      "order": 16
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 1,
+      "clue": {
+        "type": "rank",
+        "rank": 1
+      }
+    },
+    {
+      "type": "discard",
+      "order": 20
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 0,
+      "clue": {
+        "type": "rank",
+        "rank": 3
+      }
+    },
+    {
+      "type": "play",
+      "order": 2
+    },
+    {
+      "type": "discard",
+      "order": 18
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 1,
+      "clue": {
+        "type": "rank",
+        "rank": 2
+      }
+    },
+    {
+      "type": "discard",
+      "order": 3
+    },
+    {
+      "type": "play",
+      "order": 24
+    },
+    {
+      "type": "discard",
+      "order": 14
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 2,
+      "clue": {
+        "type": "color",
+        "color": 4
+      }
+    },
+    {
+      "type": "discard",
+      "order": 26
+    },
+    {
+      "type": "play",
+      "order": 12
+    },
+    {
+      "type": "discard",
+      "order": 22
+    },
+    {
+      "type": "discard",
+      "order": 28
+    },
+    {
+      "type": "discard",
+      "order": 23
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 2,
+      "clue": {
+        "type": "rank",
+        "rank": 4
+      }
+    },
+    {
+      "type": "discard",
+      "order": 30
+    },
+    {
+      "type": "play",
+      "order": 36
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 1,
+      "clue": {
+        "type": "rank",
+        "rank": 3
+      }
+    },
+    {
+      "type": "play",
+      "order": 37
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 0,
+      "clue": {
+        "type": "rank",
+        "rank": 2
+      }
+    },
+    {
+      "type": "play",
+      "order": 27
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 2,
+      "clue": {
+        "type": "rank",
+        "rank": 3
+      }
+    },
+    {
+      "type": "play",
+      "order": 25
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 1,
+      "clue": {
+        "type": "rank",
+        "rank": 4
+      }
+    },
+    {
+      "type": "play",
+      "order": 39
+    },
+    {
+      "type": "discard",
+      "order": 31
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 1,
+      "clue": {
+        "type": "rank",
+        "rank": 5
+      }
+    },
+    {
+      "type": "play",
+      "order": 15
+    },
+    {
+      "type": "play",
+      "order": 43
+    },
+    {
+      "type": "play",
+      "order": 19
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 2,
+      "clue": {
+        "type": "rank",
+        "rank": 5
+      }
+    },
+    {
+      "type": "play",
+      "order": 41
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 2,
+      "clue": {
+        "type": "rank",
+        "rank": 4
+      }
+    },
+    {
+      "type": "clue",
+      "receiverIndex": 2,
+      "clue": {
+        "type": "color",
+        "color": 0
+      }
+    },
+    {
+      "type": "play",
+      "order": 47
+    },
+    {
+      "type": "discard",
+      "order": 1
+    },
+    {
+      "type": "play",
+      "order": 5
+    },
+    {
+      "type": "play",
+      "order": 38
+    }
+  ]
+}

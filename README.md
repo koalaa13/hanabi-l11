@@ -45,7 +45,7 @@ A section such as `#38 possible R4/G4/P4, infer R4, prompt, playable, PLAY` desc
 
 ## Replay regression checks
 
-Run `node --test test/replay.test.js test/notes.test.js`. The [fixtures](test/fixtures) contain standard decks and recorded moves without player names or notes. [Game 2109233](https://hanab.live/replay/2109233) covers prompts, tempo and strike recovery. [Game 2109272](https://hanab.live/replay/2109272) covers the focused two after a self-finesse, an already playable one and a bluff with both copies of the apparent connector visible. [Game 2109278](https://hanab.live/replay/2109278) covers a known connector in the giver’s hand and a rank clue with both immediate and delayed interpretations. Tests replay the recorded prefix separately for each seat, hide private draws and check the original strike and alternative successful prompt independently. These checks do not predict the final score of a different game.
+Run `node --test test/replay.test.js test/notes.test.js`. The [fixtures](test/fixtures) contain standard decks and recorded moves without player names or notes. [Game 2109233](https://hanab.live/replay/2109233) covers prompts, tempo and strike recovery. [Game 2109272](https://hanab.live/replay/2109272) covers the focused two after a self-finesse, an already playable one and a bluff with both copies of the apparent connector visible. [Game 2109278](https://hanab.live/replay/2109278) covers a known connector in the giver’s hand and a rank clue with both immediate and delayed interpretations. [Game 2109800](https://hanab.live/replay/2109800) covers visible duplicates before a scream and Good Touch deductions after clued cards leave the table. Tests replay the recorded prefix separately for each seat, hide private draws and check the original strike and alternative successful prompt independently. These checks do not predict the final score of a different game.
 
 ## How decisions work
 
@@ -63,10 +63,10 @@ Level 11, standard deck, seeds 1000–1099 at each table size. Each three-strike
 
 | Players | Games | Mean out of 25 | Perfect | Three strikes |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 100 | 21.05 | 14 | 0 |
-| 3 | 100 | 20.43 | 7 | 6 |
-| 4 | 100 | 17.59 | 2 | 17 |
-| 5 | 100 | 14.28 | 0 | 26 |
+| 2 | 100 | 21.05 | 13 | 0 |
+| 3 | 100 | 20.83 | 10 | 5 |
+| 4 | 100 | 18.24 | 3 | 15 |
+| 5 | 100 | 14.63 | 0 | 25 |
 
 ```sh
 for n in 2 3 4 5; do node src/simulate.js "$n" 100 1000 11; done

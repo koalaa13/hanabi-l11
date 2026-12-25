@@ -91,7 +91,7 @@ function preview(t,e) {
         // discard in that line when the giver can play instead.
         const after = (seat+1)%t.n;
         if (t.tokens === 1 && seat === (t.me+1)%t.n && t.n > 2 &&
-            t.threat(after) && !t.loaded(after) && t.hands[t.me].some(c => t.playable(c)) &&
+            t.emergency(after) && t.hands[t.me].some(c => t.playable(c)) &&
             !hand.some(c => view.useless(c))) return -150;
       }
       if (exposesLast && !view.loaded(seat)) {
@@ -174,7 +174,7 @@ export function choose(t) {
     }
   }
   if (t.level >= 7 && !t.tokens && !t.end && (plays.length || safe) &&
-      ((t.threat(next) && !t.loaded(next)) || (later != null && t.threat(later) && !t.loaded(later)))) {
+      (t.emergency(next) || (plays.length && later != null && !t.loaded(next) && t.emergency(later)))) {
     const give = plays.length ? safe ?? edge : edge;
     if (give) return discard(give);
   }

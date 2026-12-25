@@ -82,7 +82,10 @@ export class Table {
       const live = narrowed.filter(id => this.ready(id));
       if (live.length) return live;
     }
-    return narrowed.length ? narrowed : facts;
+    const choices = narrowed.length ? narrowed : facts;
+    if (!c.excluded || c.hold || c.task || c.trash) return choices;
+    const remaining = choices.filter(id => !c.excluded.has(id));
+    return remaining.length ? remaining : choices;
   }
   useless(c) {
     if (c.trash || this.options(c).every(id => this.dead(id))) return true;
@@ -102,6 +105,11 @@ export class Table {
     const id = chop(this.hands[p])?.id;
     return id && !this.dead(id) && !this.hands.flat().some(c => c.id === id && protectedCard(c)) && (this.last(id) || this.ready(id) ||
       (rank(id) === 2 && !this.hands.flat().some(c => c.id === id && c !== chop(this.hands[p]))));
+  }
+  emergency(p) {
+    if (!this.threat(p) || this.loaded(p)) return false;
+    const edge = chop(this.hands[p]);
+    return !this.hands.some(h => h.some(c => c !== edge && c.id === edge.id));
   }
   stall(p) {
     if (this.level >= 9) {

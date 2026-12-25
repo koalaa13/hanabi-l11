@@ -250,3 +250,39 @@ test('L10: do not finesse an exhausted identity when bluffs are disabled',()=>{
   assert.equal(clue(t,0,2,'B',0),'unresolved');
   assert.equal(t.hands[1][0].task,undefined);
 });
+
+test('L7: do not interrupt a play to save either visible duplicate',()=>{
+  for (const rows of [['- -','P3 P3','R4'],['- -','R4','P3 P3'],['- -','P3','P3']]) {
+    const t=position(rows,7);
+    t.tokens=0;
+    t.stacks.P=2;
+    const play=mark(t.hands[0][0],'B1');
+    assert.deepEqual(choose(t),{type:'play',order:play.order});
+  }
+});
+
+test('L7: a unique playable chop still warrants a scream with known trash',()=>{
+  const t=position(['- -','P3','R4'],7);
+  t.tokens=0;
+  t.stacks.P=2;
+  mark(t.hands[0][0],'P1').trash=true;
+  assert.deepEqual(choose(t),{type:'discard',order:t.hands[0][1].order});
+});
+
+test('L1: a direct clue can override a Good Touch exclusion',()=>{
+  const t=position(['-','R2','G4'],1);
+  t.stacks.R=1;
+  const card=mark(t.hands[0][0],'R2','Y2');
+  clue(t,2,1,'2',0);
+  assert.deepEqual(t.beliefs(card),['Y2']);
+  clue(t,2,0,'R',0);
+  assert.deepEqual(t.beliefs(card),['R2']);
+});
+
+test('L1: an unclued play does not exclude a duplicate from a saved card',()=>{
+  const t=position(['-','R2','G4'],1);
+  t.stacks.R=1;
+  const card=mark(t.hands[0][0],'R2','Y2');
+  act(t,1,0,'R2');
+  assert.deepEqual(t.beliefs(card),['R2','Y2']);
+});

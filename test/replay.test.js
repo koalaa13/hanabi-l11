@@ -1,3 +1,5 @@
+import game800 from './fixtures/2109800.json' with {type:'json'};
+import {Notebook} from '../src/notes.js';
 import game78 from './fixtures/2109278.json' with {type:'json'};
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -173,4 +175,30 @@ test('2109278 / 16: a visible unmarked three cannot extend the projected stack',
   assert.equal(delayedByGiver(t,0,[20,5]).get('B'),'B4');
   three.marked=false;
   assert.equal(delayedByGiver(t,0,[20,5]).get('B'),'B3');
+});
+
+test('2109800 / 23: discard known trash when both purple threes are visible',()=>{
+  const t=replay(game800,23);
+  assert.equal(t.emergency(2),false);
+  assert.ok(t.threat(0));
+  const action=choose(t);
+  assert.deepEqual(action,{type:'discard',order:18});
+  for (const seat of [0,1,2]) {
+    const view=replay(game800,23,seat);
+    assert.equal(observe(view,{...action,p:1,id:'G1'}),'discard');
+    assert.equal(view.mustClue,undefined);
+    assert.equal(chop(view.hands[2]).order,12);
+  }
+});
+
+test('2109800 / 28: remember the played purple and blue twos, then exclude red',()=>{
+  const before=replay(game800,27,0);
+  assert.deepEqual(before.beliefs(before.hands[0].at(-1)),['R2','Y2']);
+  const t=replay(game800,28);
+  const two=t.hands[0].at(-1);
+  assert.deepEqual(t.options(two),['R2','Y2','B2','P2']);
+  assert.deepEqual(t.beliefs(two),['Y2']);
+  assert.deepEqual(choose(t),{type:'play',order:1});
+  const notes=new Notebook().collect(t,choose(t));
+  assert.match(notes.find(n=>n.order===1).text,/infer Y2, playable, PLAY/);
 });

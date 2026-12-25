@@ -18,7 +18,7 @@ export function appendSection(text,turn,body) {
 
 function describe(t,c,action) {
   const facts = t.options(c);
-  const guesses = c.guess?.length ? t.beliefs(c) : [];
+  const guesses = c.guess?.length || c.excluded?.size ? t.beliefs(c) : [];
   const fields = [];
   if (facts.length === 1) fields.push('known '+facts[0]);
   else if (facts.length && facts.length <= 5) fields.push('possible '+facts.join('/'));
