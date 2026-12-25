@@ -68,7 +68,41 @@ test('reattend, initial load, first turn, repeated snapshot and game end',()=>{
   send('gameState',{tableId:7,events:deal});
   send('gameState',{tableId:7,events:deal});
   send('gameFinished',{tableId:7});
-  assert.deepEqual(frames.map(f=>f.request),['tableReattend','gameInitLoad','gameStateLoad','gameLoaded','playerAction','gameLoaded','tableUnattend']);
+  assert.deepEqual(frames.map(f=>f.request),['tableReattend','gameInitLoad','gameStateLoad','gameLoaded','playerAction','gameLoaded']);
+  assert.equal(lobby.match,undefined);
+  for (const stages of [['justStarted'],['pregame','justStarted']]) {
+    for (const stage of stages) send('tableJoined',{tableId:7,stage});
+    assert.equal(frames.at(-1).request,'gameInitLoad');
+    lobby.receive({reply:frames.at(-1).id,data:setup(0)});
+    send('gameState',{tableId:7,events:deal});
+    assert.equal(frames.at(-1).request,'playerAction');
+    send('gameFinished',{tableId:7,view:{canPlayAgain:true}});
+  }
+  assert.equal(frames.filter(f=>f.request==='playerAction').length,3);
+});
+test('return to a shared replay, leave it or switch to a password-protected table',()=>{
+  const frames=[];
+  const lobby=new Lobby(f=>frames.push(f),['West']);
+  const send=(event,data)=>lobby.receive({event,data});
+  const pm=text=>send('chat',{kind:{type:'private',recipient:'North',author:{type:'user',username:'West'}},text});
+  const replay={tableId:7,playerNames:names,owner:{username:'West'},phase:{type:'sharedReplay'}};
+  send('welcome',{username:'North',tables:[replay],playingAtTables:[]});
+  pm('/join');
+  assert.equal(frames.at(-1).request,'tableReattend');
+  lobby.receive({reply:frames.at(-1).id});
+  send('tableJoined',{tableId:7,stage:'replay'});
+  assert.equal(frames.length,1);
+  pm('/leave');
+  assert.equal(frames.at(-1).request,'tableUnattend');
+  send('tableLeft',{tableId:7});
+  send('tableJoined',{tableId:7,stage:'replay'});
+  send('table',{tableId:8,settings:{options,maxPlayers:3},passwordProtected:true,phase:{type:'pregame'},playerNames:['West']});
+  pm('/join key');
+  assert.equal(frames.at(-1).request,'tableUnattend');
+  send('tableLeft',{tableId:7});
+  lobby.receive({reply:frames.at(-1).id});
+  assert.equal(frames.at(-1).request,'tableJoin');
+  assert.deepEqual(frames.at(-1).data,{tableId:8,password:'key'});
 });
 test('all perspectives agree on public actions and reconstruct private state from history',()=>{
   const matchesBySeat=names.map((_,i)=>new Match(setup(i),11));

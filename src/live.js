@@ -82,11 +82,22 @@ export class Lobby {
     const reply = text => this.request('chatPm',{recipient,text});
     if (text === '/settings') return reply('H-Group level '+this.level+' / No Variant');
     if (text === '/leave' && this.active != null && !this.started)
-      return this.request('tableLeave',{tableId:this.active});
+      return this.request(this.reviewing ? 'tableUnattend' : 'tableLeave',{tableId:this.active});
     if (!/^\/join( |$)/.test(text)) return;
-    if (this.active != null || this.joining) return reply('Already seated or joining.');
+    if ((this.active != null && !this.reviewing) || this.joining) return reply('Already seated or joining.');
     const table = [...this.tables.values()].find(t => t.phase.type === 'pregame' && t.playerNames.includes(recipient));
-    if (!table || table.settings.maxPlayers <= table.playerNames.length) return reply('Please open a seat first.');
+    if (!table) {
+      if (this.reviewing) return reply('Ready for a restart.');
+      const replays = [...this.tables.values()].filter(t => t.phase.type === 'sharedReplay' &&
+        t.owner?.username === recipient && t.playerNames.includes(recipient) && t.playerNames.includes(this.name));
+      if (replays.length !== 1) return reply('Please open a seat or lead a single shared replay we played together.');
+      this.joining = true;
+      return this.request('tableReattend',{tableId:replays[0].tableId},(_,err) => {
+        this.joining = false;
+        if (err) reply('Could not return to the replay.');
+      });
+    }
+    if (table.settings.maxPlayers <= table.playerNames.length) return reply('Please open a seat first.');
     if (table.settings.options.variantRecipe !== 'r-y-g-b-p') return reply('Please select No Variant.');
     const data = {tableId:table.tableId};
     if (table.passwordProtected) {
@@ -94,10 +105,24 @@ export class Lobby {
       if (!data.password) return reply('Use /join PASSWORD privately.');
     }
     this.joining = true;
-    this.request('tableJoin',data,(_,err) => {
+    const join = () => this.request('tableJoin',data,(_,err) => {
       this.joining = false;
       if (err) reply('The server declined the invitation.');
     });
+    if (!this.reviewing) return join();
+    const previous = this.active;
+    this.request('tableUnattend',{tableId:previous},(_,err) => {
+      if (err || this.started) {
+        this.joining = false;
+        return reply('Could not leave the replay.');
+      }
+      if (this.active === previous) this.clearTable();
+      join();
+    });
+  }
+  clearTable() {
+    this.active = this.match = undefined;
+    this.started = this.reviewing = false;
   }
   receive(frame) {
     const {event,data,reply,error} = frame;
@@ -116,12 +141,16 @@ export class Lobby {
         if (data.playingAtTables.length) this.request('tableReattend',{tableId:data.playingAtTables[0]});
         return;
       case 'table': this.tables.set(tableId,data); return;
-      case 'tableRemoved': this.tables.delete(tableId); return;
+      case 'tableRemoved':
+        this.tables.delete(tableId);
+        if (this.active === tableId && this.reviewing) this.clearTable();
+        return;
       case 'chat': this.message(data); return;
       case 'tableJoined':
-        if (data.stage === 'replay') return this.request('tableUnattend',{tableId});
         if (this.active != null && this.active !== tableId) return;
         this.active = tableId;
+        this.reviewing = data.stage === 'replay';
+        if (this.reviewing) return;
         if (data.stage === 'pregame' || this.started) return;
         this.started = true;
         this.request('gameInitLoad',{tableId},(setup,err) => {
@@ -133,10 +162,13 @@ export class Lobby {
         return;
     }
     if (tableId == null || tableId !== this.active) return;
-    if (event === 'tableLeft' || event === 'gameFinished') {
-      this.active = this.match = undefined;
+    if (event === 'tableLeft') return this.clearTable();
+    if (event === 'gameFinished') {
+      // Both restart modes reuse the table ID without a tableLeft event.
+      this.match = undefined;
       this.started = false;
-      if (event === 'gameFinished') this.request('tableUnattend',{tableId});
+      this.reviewing = true;
+      if (data.view?.canPlayAgain === false) this.request('tableUnattend',{tableId});
     } else if (this.match && (event === 'gameState' || event === 'gameEvent')) {
       const load = event === 'gameState';
       if (load) this.match.notebook.restore(data.notes ?? [],this.name);

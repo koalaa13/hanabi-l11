@@ -28,12 +28,14 @@ Arguments are player count, number of games, first seed and level. Local seeds d
 
 | Chat message | Result |
 | --- | --- |
-| `/pm BirdOne /join` | Join the sender's open table |
+| `/pm BirdOne /join` | Join the sender's open table or return to their shared replay |
 | `/pm BirdOne /join PASSWORD` | Join a password-protected table |
 | `/pm BirdOne /settings` | Show the configured level |
-| `/pm BirdOne /leave` | Leave before the game starts |
+| `/pm BirdOne /leave` | Leave a pregame or shared replay |
 
-Only private commands from the allowlist are accepted. Each account handles one table. Start the game after the seats fill. Restart the process after a disconnect to reattend the first active game. Keep the same level when rejoining. The client leaves the replay at game end.
+Only private commands from the allowlist are accepted. Each account handles one table. Start the game after the seats fill. Restart the process after a disconnect to reattend the first active game. Keep the same level when rejoining. After the game, bots stay in the shared replay. The leader can restart immediately or return to the pregame at the same table. Each restart loads a fresh game and notebook.
+
+If a bot has left, send it `/join` privately while leading the original shared replay. The bot looks for one shared replay with both names in the player list. A pregame invitation takes priority and switches the bot away from the replay. Opening a historical replay does not restore the original table.
 
 ## Reading bot notes in replays
 
