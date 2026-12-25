@@ -111,10 +111,12 @@ function remove(t,e) {
 
 // A separately clued card accounts for its identity even after it leaves
 // the table. Keep this inference local and reversible on conflicting clues.
-function goodTouch(t,p,ids) {
-  if (p === t.me || !ids.length) return;
+function goodTouch(t,p,ids,played) {
+  if (!ids.length || (p === t.me && played?.firstTouch == null)) return;
   for (const c of t.hands[t.me]) {
     if (!c.marked || c.trash || c.hold || c.one || c.task) continue;
+    // Our own play only informs cards first marked by that same clue.
+    if (p === t.me && (c === played || c.firstTouch !== played.firstTouch)) continue;
     for (const id of ids) {
       if (!id || !c.possible.includes(id) || (id[1] === '1' && !c.criticalSave)) continue;
       c.excluded ??= new Set();
@@ -136,12 +138,15 @@ export function observe(t,e) {
   if (e.type === 'clue') {
     const fresh = t.hands[e.to].filter(c => !c.marked && e.orders.includes(c.order));
     result = readClue(t,e);
-    if (!['fix','trash-move'].includes(result))
-      goodTouch(t,e.to,fresh.filter(c => c.id && !t.dead(c.id)).map(c => c.id));
+    if (!['fix','trash-move'].includes(result)) {
+      if (e.to === t.me) {
+        for (const c of fresh) c.firstTouch = t.turn;
+      } else goodTouch(t,e.to,fresh.filter(c => c.id && !t.dead(c.id)).map(c => c.id));
+    }
     t.tokens--;
   } else {
     const card = t.hands[e.p].find(c => c.order === e.order);
-    if (e.type === 'play' && card?.marked && !card.trash) goodTouch(t,e.p,[e.id]);
+    if (e.type === 'play' && card?.marked && !card.trash) goodTouch(t,e.p,[e.id],card);
     result = remove(t,e);
   }
   if (e.type === 'clue' || e.type === 'play') t.danger = undefined;

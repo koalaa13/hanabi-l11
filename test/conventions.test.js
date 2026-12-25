@@ -333,3 +333,43 @@ test('a different copy outside the original blind slot cannot confirm a connecti
   act(t,2,1,'B1');
   assert.notDeepEqual(t.beliefs(t.hands[1][0]),['B2']);
 });
+
+test('L4: a trash chop move can protect two distinct last copies',()=>{
+  const t=position(['-','Y1 G5 P3','B4'],4);
+  for (const s of 'RYGBP') t.stacks[s]=1;
+  t.stacks.P=2;
+  t.lost.P3=1;
+  assert.equal(choose(t).clue,'1');
+});
+
+test('a held or ambiguous inference does not cover another player’s chop',()=>{
+  const t=position(['-','B2','P4']);
+  t.stacks.B=1;
+  const c=mark(t.hands[0][0],'B2','B4');
+  c.guess=['B2','B4'];
+  assert.ok(t.threat(1));
+  c.guess=['B2'];
+  c.hold=true;
+  assert.ok(t.threat(1));
+});
+
+test('playing a separately clued card in our hand does not imply a shared touch',()=>{
+  const t=position(['R1','- -']);
+  t.stacks.Y=3;
+  const other=mark(t.hands[1][0],'Y4','G4');
+  mark(t.hands[1][1],'Y4');
+  act(t,1,1,'Y4');
+  assert.deepEqual(t.beliefs(other),['Y4','G4']);
+});
+
+test('a later direct clue can confirm a duplicate from the same initial touch',()=>{
+  const t=position(['P2','- -']);
+  t.stacks.Y=3;
+  clue(t,0,1,'4',0,1);
+  act(t,1,1,'Y4');
+  const other=t.hands[1][0];
+  assert.ok(!t.beliefs(other).includes('Y4'));
+  clue(t,0,1,'Y',0);
+  assert.deepEqual(t.beliefs(other),['Y4']);
+  assert.equal(t.useless(other),true);
+});

@@ -11,11 +11,21 @@ function assess(t,e) {
   const saving = urgent && edge === card;
   const danger = to === next ? 105 : 24;
   const bad = fresh.some((c,i) => t.dead(c.id) || fresh.slice(i+1).some(x => x.id === c.id) ||
-    t.hands.flat().some(x => x !== c && x.id === c.id && protectedCard(x)));
+    t.covered(c.id));
   const gain = fresh.length + touched.filter(c => c.possible.some(x => !matches(x,clue))).length;
   if (kind === 'fix') return touched.some(c => c.guess?.length && !c.guess.includes(c.id)) ? 95 : -5;
   if (kind.endsWith('-move')) {
     if (kind === 'tempo-move' && !t.ready(id)) return -40;
+    if (kind === 'trash-move' && urgent) {
+      // Count useful cards behind the oldest fresh touch. The urgent chop
+      // itself is already priced in, and touching more trash adds no value.
+      const extra = hand.slice(hand.indexOf(card)+1).filter(c =>
+        c !== edge && !protectedCard(c) && !t.dead(c.id) && !t.covered(c.id) &&
+        !t.hands.some(h => h.some(x => x !== c && x.id === c.id)));
+      // Prefer a direct play unless the move also protects valuable cards.
+      const value = extra.reduce((sum,c) => sum + (t.last(c.id) ? 6 : t.ready(c.id) ? 3 : 1),0);
+      return danger-1+value;
+    }
     return urgent && !fresh.includes(edge) ? danger+gain : -3;
   }
   if (!chop(hand.filter(c => !fresh.includes(c))) && !t.loaded(to) &&

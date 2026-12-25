@@ -1,3 +1,4 @@
+import game818 from './fixtures/2109818.json' with {type:'json'};
 import game808 from './fixtures/2109808.json' with {type:'json'};
 import game800 from './fixtures/2109800.json' with {type:'json'};
 import {Notebook} from '../src/notes.js';
@@ -9,7 +10,7 @@ import game from './fixtures/2109233.json' with {type:'json'};
 import {Table, chop, focus, suits} from '../src/cards.js';
 import {decode, encode} from '../src/live.js';
 import {observe} from '../src/events.js';
-import {choose} from '../src/choose.js';
+import {choose,clues} from '../src/choose.js';
 import {classify,delayedByGiver} from '../src/clues.js';
 
 // Replay recorded actions, not policy decisions. Later regressions must remain
@@ -218,4 +219,32 @@ test('2109808 / 45: resolve the purple save after the separate one and two',()=>
   const t=replay(game808,45);
   assert.deepEqual(t.beliefs(t.hands[2].at(-1)),['P3']);
   assert.deepEqual(choose(t),{type:'play',order:20});
+});
+
+test('2109818 / 14: the inferred blue two covers the next chop',()=>{
+  const t=replay(game818,14);
+  assert.deepEqual(t.beliefs(t.hands[1][2]),['B2']);
+  assert.equal(t.threat(2),false);
+  assert.ok(clues(t).filter(x=>x.e.orders.includes(11)).every(x=>x.score<0));
+  const action=choose(t);
+  assert.equal(action.type,'play');
+  assert.ok([9,15].includes(action.order));
+});
+
+test('2109818 / 38: prefer playing purple three to moving a duplicate red four',()=>{
+  const t=replay(game818,38);
+  const action=choose(t);
+  assert.equal(action.type,'clue');
+  assert.deepEqual(action.orders,[28]);
+  const receiver=replay(game818,38,2);
+  observe(receiver,action);
+  assert.deepEqual(choose(receiver),{type:'play',order:28});
+});
+
+test('2109818 / 51: the yellow four played on turn 12 resolves the other four',()=>{
+  const t=replay(game818,51);
+  const four=t.hands[2].find(c=>c.order===13);
+  assert.deepEqual(t.options(four),['R4','Y4','G4']);
+  assert.deepEqual(t.beliefs(four),['R4','G4']);
+  assert.deepEqual(choose(t),{type:'play',order:13});
 });

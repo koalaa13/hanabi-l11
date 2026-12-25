@@ -106,9 +106,16 @@ export class Table {
     const c = chop(this.hands[p]);
     if (c && !this.end) c.moved = true;
   }
+  covered(id) {
+    return this.hands.some((hand,p) => hand.some(c => {
+      if (!protectedCard(c)) return false;
+      if (p !== this.me) return c.id === id;
+      return !c.hold && !c.trash && single(this.beliefs(c)) === id;
+    }));
+  }
   threat(p) {
     const id = chop(this.hands[p])?.id;
-    return id && !this.dead(id) && !this.hands.flat().some(c => c.id === id && protectedCard(c)) && (this.last(id) || this.ready(id) ||
+    return id && !this.dead(id) && !this.covered(id) && (this.last(id) || this.ready(id) ||
       (rank(id) === 2 && !this.hands.flat().some(c => c.id === id && c !== chop(this.hands[p]))));
   }
   emergency(p) {

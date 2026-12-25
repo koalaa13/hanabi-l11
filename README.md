@@ -47,7 +47,7 @@ A section such as `#38 possible R4/G4/P4, infer R4, prompt, playable, PLAY` desc
 
 ## Replay regression checks
 
-Run `node --test test/replay.test.js test/notes.test.js`. The [fixtures](test/fixtures) contain standard decks and recorded moves without player names or notes. [Game 2109233](https://hanab.live/replay/2109233) covers prompts, tempo and strike recovery. [Game 2109272](https://hanab.live/replay/2109272) covers the focused two after a self-finesse, an already playable one and a bluff with both copies of the apparent connector visible. [Game 2109278](https://hanab.live/replay/2109278) covers a known connector in the giver’s hand and a rank clue with both immediate and delayed interpretations. [Game 2109800](https://hanab.live/replay/2109800) covers visible duplicates before a scream and Good Touch deductions after clued cards leave the table. [Game 2109808](https://hanab.live/replay/2109808) checks a blue connection across an intervening clue and a purple critical save resolved by later plays. Tests replay the recorded prefix separately for each seat, hide private draws and check the original strike and alternative successful prompt independently. These checks do not predict the final score of a different game.
+Run `node --test test/replay.test.js test/notes.test.js`. The [fixtures](test/fixtures) contain standard decks and recorded moves without player names or notes. [Game 2109233](https://hanab.live/replay/2109233) covers prompts, tempo and strike recovery. [Game 2109272](https://hanab.live/replay/2109272) covers the focused two after a self-finesse, an already playable one and a bluff with both copies of the apparent connector visible. [Game 2109278](https://hanab.live/replay/2109278) covers a known connector in the giver’s hand and a rank clue with both immediate and delayed interpretations. [Game 2109800](https://hanab.live/replay/2109800) covers visible duplicates before a scream and Good Touch deductions after clued cards leave the table. [Game 2109808](https://hanab.live/replay/2109808) checks a blue connection across an intervening clue and a purple critical save resolved by later plays. [Game 2109818](https://hanab.live/replay/2109818) covers an inferred duplicate, a direct play versus a trash chop move and two fours first touched together. Tests replay the recorded prefix separately for each seat, hide private draws and check the original strike and alternative successful prompt independently. These checks do not predict the final score of a different game.
 
 ## How decisions work
 
@@ -65,10 +65,10 @@ Level 11, standard deck, seeds 1000–1099 at each table size. Each three-strike
 
 | Players | Games | Mean out of 25 | Perfect | Three strikes |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 100 | 21.40 | 16 | 0 |
-| 3 | 100 | 21.06 | 9 | 4 |
-| 4 | 100 | 18.62 | 5 | 14 |
-| 5 | 100 | 15.19 | 0 | 23 |
+| 2 | 100 | 21.64 | 20 | 0 |
+| 3 | 100 | 20.77 | 12 | 5 |
+| 4 | 100 | 18.08 | 5 | 17 |
+| 5 | 100 | 14.80 | 0 | 25 |
 
 ```sh
 for n in 2 3 4 5; do node src/simulate.js "$n" 100 1000 11; done
