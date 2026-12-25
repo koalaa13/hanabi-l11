@@ -116,7 +116,7 @@ function goodTouch(t,p,ids) {
   for (const c of t.hands[t.me]) {
     if (!c.marked || c.trash || c.hold || c.one || c.task) continue;
     for (const id of ids) {
-      if (!id || !c.possible.includes(id) || id[1] === '1') continue;
+      if (!id || !c.possible.includes(id) || (id[1] === '1' && !c.criticalSave)) continue;
       c.excluded ??= new Set();
       c.excluded.add(id);
     }

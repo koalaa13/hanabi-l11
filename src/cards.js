@@ -85,11 +85,16 @@ export class Table {
     const choices = narrowed.length ? narrowed : facts;
     if (!c.excluded || c.hold || c.task || c.trash) return choices;
     const remaining = choices.filter(id => !c.excluded.has(id));
-    return remaining.length ? remaining : choices;
+    if (remaining.length) return remaining;
+    // A soft exclusion can disprove a guess, never a direct clue.
+    const alternatives = facts.filter(id => !c.excluded.has(id));
+    return alternatives.length ? alternatives : facts;
   }
   useless(c) {
-    if (c.trash || this.options(c).every(id => this.dead(id))) return true;
-    return !!(c.guess?.length && c.guess.every(id => this.dead(id)) && c.marked && !c.hold);
+    const facts = this.options(c);
+    if (c.trash || facts.every(id => this.dead(id))) return true;
+    if (!c.marked || c.hold || !c.guess?.length || facts.some(id => this.last(id))) return false;
+    return this.beliefs(c).every(id => this.dead(id));
   }
   playable(c) {
     if (this.useless(c) || c.hold) return false;

@@ -4,8 +4,8 @@ The references below describe the community agreements. This project implements 
 
 | Level | Behavior | Limitations |
 | --- | --- | --- |
-| [1](https://hanabi.github.io/level-1) | Chop, clue focus, early game, playable and critical cards, two and five saves, visible duplicates, prompts and finesses | Good Touch remembers separately clued identities on marked cards. These deductions are tentative and do not cover ones or every duplicate exception. |
-| [2](https://hanabi.github.io/level-2) | Multi-step prompt and finesse paths, reverse and self connections, five stalls | Search picks a low-cost route and can miss a competing sequence. |
+| [1](https://hanabi.github.io/level-1) | Chop, clue focus, early game, playable and critical cards, two and five saves, visible duplicates, prompts and finesses | Good Touch remembers separately clued identities on marked cards. These deductions are tentative. Ones are tracked separately for critical saves. Some duplicate exceptions remain ambiguous. |
+| [2](https://hanabi.github.io/level-2) | Multi-step prompt and finesse paths, reverse and self connections, five stalls | A direct color focus can be revised when the original blind slot connects later in the same round. Longer competing sequences may be missed. |
 | [3](https://hanabi.github.io/level-3) | Starting, fresh and chop-focused ones, correction of contradicted guesses, sarcastic discards | An unchanged repeat clue does not reliably fix an inference. |
 | [4](https://hanabi.github.io/level-4) | Trash, five and order chop moves | The policy can prefer a direct save over an indirect signal. |
 | [5](https://hanabi.github.io/level-5) | Hidden and layered paths, queued slots and ambiguous connections after a pass | Clandestine layers and duplicates across several pending clues can be misread. No exhaustive history search. |

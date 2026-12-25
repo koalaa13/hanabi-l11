@@ -29,7 +29,8 @@ function assess(t,e) {
   if (kind === 'fill') return gain ? 1 : -3;
   if (kind === 'stall-save') return saving ? danger : 0;
   if (kind === 'save' || kind === 'critical') {
-    if (kind === 'critical' && !t.last(id) && !t.ready(id)) return -22;
+    // A receiver does not read an unplayable five as a color save.
+    if (kind === 'critical' && !t.ready(id) && (rank(id) === 5 || !t.last(id))) return -22;
     if (clue === '2' && t.hands.some(h => h.some(c => c !== card && c.id === id && c !== chop(h)))) return -5;
     return saving ? danger+gain : (t.last(id) || rank(id) === 2 ? 16 : -2);
   }
@@ -211,7 +212,7 @@ export function choose(t) {
   if (t.end && !t.tokens && edge && safe && !safe.marked && !safe.moved && !safe.task &&
       safe !== edge && !t.beliefs(edge).some(id => t.last(id))) return discard(edge);
   if (safe || edge) return discard(safe ?? edge);
-  const expendable = hand.findLast(c => !c.task && t.beliefs(c).every(id => !t.last(id)));
+  const expendable = hand.findLast(c => !c.task && t.options(c).every(id => !t.last(id)));
   if (best) return best.e;
   const chance = c => {
     const ids = t.beliefs(c);

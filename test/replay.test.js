@@ -1,3 +1,4 @@
+import game808 from './fixtures/2109808.json' with {type:'json'};
 import game800 from './fixtures/2109800.json' with {type:'json'};
 import {Notebook} from '../src/notes.js';
 import game78 from './fixtures/2109278.json' with {type:'json'};
@@ -201,4 +202,20 @@ test('2109800 / 28: remember the played purple and blue twos, then exclude red',
   assert.deepEqual(choose(t),{type:'play',order:1});
   const notes=new Notebook().collect(t,choose(t));
   assert.match(notes.find(n=>n.order===1).text,/infer Y2, playable, PLAY/);
+});
+
+test('2109808 / 38: the original blind slot connects blue three across a clue',()=>{
+  const t=replay(game808,38);
+  const focus=t.hands[1].find(c=>c.order===32);
+  assert.deepEqual(t.beliefs(focus),['B3']);
+  assert.equal(t.useless(focus),false);
+  assert.deepEqual(choose(t),{type:'play',order:32});
+});
+
+test('2109808 / 45: resolve the purple save after the separate one and two',()=>{
+  const prior=replay(game808,27,2);
+  assert.deepEqual(prior.beliefs(prior.hands[2].at(-1)),['P1','P3']);
+  const t=replay(game808,45);
+  assert.deepEqual(t.beliefs(t.hands[2].at(-1)),['P3']);
+  assert.deepEqual(choose(t),{type:'play',order:20});
 });

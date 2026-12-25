@@ -286,3 +286,50 @@ test('L1: an unclued play does not exclude a duplicate from a saved card',()=>{
   act(t,1,0,'R2');
   assert.deepEqual(t.beliefs(card),['R2','Y2']);
 });
+
+test('a contradicted guess cannot make a possible last copy safe to discard',()=>{
+  const t=position(['- -','G4','Y4']);
+  const card=mark(t.hands[0][0],'B1','B2','B3');
+  card.guess=['B2'];
+  t.stacks.B=2;
+  t.lost.B3=1;
+  assert.equal(t.useless(card),false);
+  card.excluded=new Set(['B2']);
+  assert.deepEqual(t.beliefs(card),['B1','B3']);
+  assert.equal(t.playable(card),false);
+  assert.equal(t.useless(card),false);
+});
+
+test('a confirmed duplicate does not become the next rank after a blind play',()=>{
+  const t=position(['G4','-','B2']);
+  t.stacks.B=1;
+  clue(t,0,1,'B',0);
+  clue(t,2,1,'2',0);
+  act(t,2,0,'B2');
+  const card=t.hands[1][0];
+  assert.deepEqual(t.beliefs(card),['B2']);
+  assert.equal(t.useless(card),true);
+});
+
+test('a critical lower rank does not justify a color save on a five',()=>{
+  const t=position(['-','P5']);
+  t.lost.P3=1;
+  const action=choose(t);
+  assert.equal(action.type,'clue');
+  assert.equal(action.clue,'5');
+});
+
+test('a five already playable on chop can still be clued by color',()=>{
+  const t=position(['R4','-']);
+  t.stacks.P=4;
+  clue(t,0,1,'P',0);
+  assert.deepEqual(t.beliefs(t.hands[1][0]),['P5']);
+});
+
+test('a different copy outside the original blind slot cannot confirm a connection',()=>{
+  const t=position(['G4','-','B1 B1']);
+  clue(t,0,1,'B',0);
+  clue(t,1,0,'G',0);
+  act(t,2,1,'B1');
+  assert.notDeepEqual(t.beliefs(t.hands[1][0]),['B2']);
+});

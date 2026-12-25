@@ -162,7 +162,11 @@ export function readClue(t,e) {
   }
   if (kind === 'five-move' || kind === 'tempo-move') t.move(to);
   if (kind === 'save' || kind === 'critical' || kind === 'stall-save') {
-    const save = card.possible.filter(id => !t.dead(id) && (kind !== 'critical' || t.last(id) || t.ready(id)));
+    // A five is saved by rank. A color on chop can still be a direct
+    // play (including a playable five) or a last copy of a lower rank.
+    card.criticalSave = kind === 'critical';
+    const save = card.possible.filter(id => !t.dead(id) && (!card.criticalSave ||
+      t.ready(id) || (rank(id) !== 5 && t.last(id))));
     promise(card,save);
   }
   if (!['play','tempo','tempo-move'].includes(kind)) return kind;
@@ -195,6 +199,14 @@ export function readClue(t,e) {
   if (!card.id || t.ready(card.id)) {
     if (direct.length) {
       const next = (from+1)%t.n;
+      // If the recipient acts first, a later player may still connect
+      // the focus. Track the physical blind slot for this round only.
+      if (!card.id && next === to && fresh.includes(card) && single(direct) &&
+          clue === direct[0][0] && possible.includes(step(direct[0],1))) {
+        const slot = t.seats(to).filter(p => p !== from).map(p => blind(t.hands[p]))
+          .find(c => c?.id === direct[0]);
+        if (slot) card.connector = {order:slot.order,id:slot.id,expires:t.turn+t.n-1};
+      }
       if (!card.id && next !== to) {
         const delayed = possible.filter(id => (t.ready(step(id,-1)) ||
           (t.level >= 11 && bridge(t,from,to,id,orders))) &&
@@ -281,6 +293,16 @@ export function retract(card) {
 }
 
 export function advance(t,e) {
+  for (const card of t.hands[t.me]) {
+    const link = card.connector;
+    if (!link) continue;
+    if (link.expires < t.turn || link.order === e.order) card.connector = undefined;
+    if (link.expires < t.turn || link.order !== e.order || e.type !== 'play' ||
+        e.id !== link.id || card.hold || card.task || card.trash || single(card.guess) !== e.id) continue;
+    const target = step(e.id,1);
+    if (!card.excluded?.has(target) && t.options(card).includes(target) && !t.dead(target))
+      promise(card,[target]);
+  }
   const keep = [];
   for (const chain of t.waiting) {
     if (chain.focus === e.order) {
