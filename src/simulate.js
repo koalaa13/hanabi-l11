@@ -1,6 +1,5 @@
-import { Table, deck, matches } from './cards.js';
-import { observe } from './events.js';
-import { choose } from './choose.js';
+import { deck, matches } from './cards.js';
+import {engine} from './engine.js';
 
 export function shuffle(seed) {
   const cards = deck();
@@ -14,6 +13,7 @@ export function shuffle(seed) {
 }
 
 export function simulate(n, seed, level=11, trace=false) {
+  const {Table,observe,choose}=engine(level==='rz'?'rz':'hgroup');
   const cards = shuffle(seed);
   const views = Array.from({length:n},(_,p) => new Table(n,p,level));
   const board = views[0];
@@ -51,7 +51,8 @@ export function simulate(n, seed, level=11, trace=false) {
 }
 
 if (import.meta.main) {
-  const [players=3,games=10,seed=0,level=11] = process.argv.slice(2).map(Number);
+  const [players=3,games=10,seed=0] = process.argv.slice(2,5).map(Number);
+  const level=process.argv[5]==='rz' ? 'rz' : Number(process.argv[5] ?? 11);
   if (!Number.isSafeInteger(games) || games<1 || !Number.isSafeInteger(seed)) throw Error('Invalid games or seed');
   let total=0, perfect=0, losses=0;
   for (let i=0;i<games;i++) {

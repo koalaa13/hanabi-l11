@@ -14,7 +14,9 @@ export function configuration(env) {
     if (!username && !password) continue;
     if (!username || !password || users.has(username.toLowerCase())) throw Error('Check account '+suffix);
     users.add(username.toLowerCase());
-    accounts.push({username,password,owners,level});
+    const mode=env['HANABI_MODE'+suffix] ?? env.HANABI_MODE ?? 'hgroup';
+    if (!['hgroup','rz'].includes(mode)) throw Error('Expected hgroup or rz for account '+suffix);
+    accounts.push({username,password,owners,level,...(mode==='rz' ? {mode} : {})});
   }
   if (!accounts.length) throw Error('Configure an account in .env');
   return accounts;
@@ -35,7 +37,7 @@ export async function login(account, origin='https://hanab.live') {
 
 async function run(account) {
   const socket = await login(account);
-  const lobby = new Lobby(frame => socket.send(JSON.stringify(frame)),account.owners,account.level);
+  const lobby = new Lobby(frame => socket.send(JSON.stringify(frame)),account.owners,account.level,account.mode);
   socket.onopen = () => console.log('Online:',account.username);
   socket.onmessage = ({data}) => {
     try { lobby.receive(JSON.parse(data)); }

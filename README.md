@@ -1,6 +1,6 @@
 # Hanabi L11
 
-Independent, deterministic players for [Hanab Live](https://hanab.live/lobby). The engine targets [H-Group levels 1–11](https://hanabi.github.io/learning-path) in **No Variant**, for two to five players. This is an experimental implementation. It can make mistakes, particularly when a clue has several plausible explanations.
+Independent, deterministic players for [Hanab Live](https://hanab.live/lobby). Choose between [Reactor Zero](REACTOR_ZERO.md) and H-Group. The default engine targets [H-Group levels 1–11](https://hanabi.github.io/learning-path) in **No Variant**, for two to five players. This is an experimental implementation. It can make mistakes, particularly when a clue has several plausible explanations.
 
 The client, convention engine, simulator and tests use only Node.js built-ins. There are no package dependencies, external engines, training sets or inference services. Each account has separate state. The standard deck is constructed locally.
 
@@ -13,10 +13,11 @@ git clone https://github.com/koalaa13/hanabi-l11.git
 cd hanabi-l11
 npm test
 npm run simulate -- 3 10 1000 11
+npm run simulate -- 3 10 1000 rz
 TRACE=1 npm run simulate -- 3 1 1000 11
 ```
 
-Arguments are player count, number of games, first seed and level. Local seeds do not correspond to Hanab Live seeds. Trace output includes the simulator's ground truth on failed plays. The players only receive their own redacted event streams.
+Arguments are player count, number of games, first seed and H-Group level or `rz`. Local seeds do not correspond to Hanab Live seeds. Trace output includes the simulator's ground truth on failed plays. The players only receive their own redacted event streams.
 
 ## Invite a player online
 
@@ -30,7 +31,9 @@ Arguments are player count, number of games, first seed and level. Local seeds d
 | --- | --- |
 | `/pm BirdOne /join` | Join the sender's open table or return to their shared replay |
 | `/pm BirdOne /join PASSWORD` | Join a password-protected table |
-| `/pm BirdOne /settings` | Show the configured level |
+| `/pm BirdOne /rz` | Select Reactor Zero between games |
+| `/pm BirdOne /hgroup` | Return to H-Group between games |
+| `/pm BirdOne /settings` | Show the current convention |
 | `/pm BirdOne /leave` | Leave a pregame or shared replay |
 
 Only private commands from the allowlist are accepted. Each account handles one table. Start the game after the seats fill. Restart the process after a disconnect to reattend the first active game. Keep the same level when rejoining. After the game, bots stay in the shared replay. The leader can restart immediately or return to the pregame at the same table. Each restart loads a fresh game and notebook.
@@ -49,7 +52,7 @@ A section such as `#38 possible R4/G4/P4, infer R4, prompt, playable, PLAY` desc
 
 Run `node --test test/replay.test.js test/notes.test.js`. The [fixtures](test/fixtures) contain standard decks and recorded moves without player names or notes. [Game 2109233](https://hanab.live/replay/2109233) covers prompts, tempo and strike recovery. [Game 2109272](https://hanab.live/replay/2109272) covers the focused two after a self-finesse, an already playable one and a bluff with both copies of the apparent connector visible. [Game 2109278](https://hanab.live/replay/2109278) covers a known connector in the giver’s hand and a rank clue with both immediate and delayed interpretations. [Game 2109800](https://hanab.live/replay/2109800) covers visible duplicates before a scream and Good Touch deductions after clued cards leave the table. [Game 2109808](https://hanab.live/replay/2109808) checks a blue connection across an intervening clue and a purple critical save resolved by later plays. [Game 2109818](https://hanab.live/replay/2109818) covers an inferred duplicate, a direct play versus a trash chop move and two fours first touched together. Tests replay the recorded prefix separately for each seat, hide private draws and check the original strike and alternative successful prompt independently. These checks do not predict the final score of a different game.
 
-## How decisions work
+## How H-Group decisions work
 
 - [Cards](src/cards.js) tracks public clues, negative information, remaining copies, protection and seat-specific knowledge. Newest cards come first. Stable order numbers identify physical cards across draws.
 - [Clues](src/clues.js) identifies focus, searches for connecting cards and keeps pending sequences. A guess can change when a player passes or reveals a different card. Hard constraints survive reinterpretation.
@@ -59,7 +62,7 @@ Run `node --test test/replay.test.js test/notes.test.js`. The [fixtures](test/fi
 
 See [convention coverage](CONVENTIONS.md) for limitations. A level selects rules, not a guarantee of perfect compliance or a particular score.
 
-## Reproducible self-play sample
+## H-Group self-play sample
 
 Level 11, standard deck, seeds 1000–1099 at each table size. Each three-strike loss counts as zero. The same policy plays all seats, so these measurements cannot establish compatibility with human players.
 

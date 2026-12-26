@@ -1,6 +1,5 @@
-import { Table, suits } from './cards.js';
-import { observe } from './events.js';
-import { choose } from './choose.js';
+import { suits } from './cards.js';
+import {engine} from './engine.js';
 import { Notebook, clueNote } from './notes.js';
 
 export function encode(action) {
@@ -23,13 +22,15 @@ export function decode(event,seat) {
 
 export class Match {
   notebook = new Notebook();
-  constructor(setup,level) {
+  constructor(setup,level,mode='hgroup') {
+    this.engine=engine(mode);
     if (setup.mode.type !== 'playing' || setup.options.variantRecipe !== 'r-y-g-b-p' || setup.deckCards)
       throw Error('Expected a standard five-suit game');
     this.initial = [setup.playerNames.length,setup.mode.ourPlayerIndex,level];
     this.sent = -1;
   }
   update(events,reset=false) {
+    const {Table,observe,choose}=this.engine;
     this.notes = [];
     if (reset) this.table = new Table(...this.initial);
     const t = this.table;
@@ -62,7 +63,8 @@ export class Match {
 }
 
 export class Lobby {
-  constructor(send,owners,level=11) {
+  constructor(send,owners,level=11,mode='hgroup') {
+    this.mode=mode;
     this.send = send;
     this.owners = new Set(owners);
     this.level = level;
@@ -80,7 +82,12 @@ export class Lobby {
     const recipient = kind.author.username;
     if (!this.owners.has(recipient)) return;
     const reply = text => this.request('chatPm',{recipient,text});
-    if (text === '/settings') return reply('H-Group level '+this.level+' / No Variant');
+    if (text==='/rz' || text==='/hgroup') {
+      if (this.started) return reply('Change conventions between games.');
+      this.mode=text.slice(1);
+    }
+    if (['/settings','/rz','/hgroup'].includes(text))
+      return reply((this.mode==='rz' ? 'Reactor Zero' : 'H-Group level '+this.level)+' / No Variant');
     if (text === '/leave' && this.active != null && !this.started)
       return this.request(this.reviewing ? 'tableUnattend' : 'tableLeave',{tableId:this.active});
     if (!/^\/join( |$)/.test(text)) return;
@@ -156,7 +163,7 @@ export class Lobby {
         this.request('gameInitLoad',{tableId},(setup,err) => {
           if (tableId !== this.active) return;
           if (err) throw Error('Could not load game');
-          this.match = new Match(setup,this.level);
+          this.match = new Match(setup,this.level,this.mode);
           this.request('gameStateLoad',{tableId});
         });
         return;
