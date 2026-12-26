@@ -169,3 +169,24 @@ test('RZ: stable cues keep their shared interpretation across private hands',()=
     assert.equal(clue(t,1,'3'),'stall');
   }
 });
+
+test('RZ: two discards remain available for a threatened five or locked giver',()=>{
+  const deal=[rows[0],'G5 R1 Y2 P2 B3','R3 G1 B2 P1 Y3'];
+  const make=()=>{
+    const t=view(0,deal);
+    for (const s of suits) t.stacks[s]=3;
+    return t;
+  };
+  const t=make();
+  const save=choose(t);
+  assert.equal(save.to,2);
+  assert.equal(save.clue,'3');
+  const bob=view(1,deal);
+  Object.assign(bob.stacks,t.stacks);
+  observe(bob,save);
+  assert.deepEqual(choose(bob),{type:'discard',order:8});
+  const locked=make();
+  locked.lock(0);
+  locked.lock(1);
+  assert.deepEqual(choose(locked),save);
+});

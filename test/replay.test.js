@@ -1,3 +1,5 @@
+import game717 from './fixtures/2110717.json' with {type:'json'};
+import {engine} from '../src/engine.js';
 import game818 from './fixtures/2109818.json' with {type:'json'};
 import game808 from './fixtures/2109808.json' with {type:'json'};
 import game800 from './fixtures/2109800.json' with {type:'json'};
@@ -7,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import game72 from './fixtures/2109272.json' with {type:'json'};
 import game from './fixtures/2109233.json' with {type:'json'};
-import {Table, chop, focus, suits} from '../src/cards.js';
+import {chop, focus, suits} from '../src/cards.js';
 import {decode, encode} from '../src/live.js';
 import {observe} from '../src/events.js';
 import {choose,clues} from '../src/choose.js';
@@ -19,7 +21,8 @@ function before(turn, seat=(turn-1)%game.seats) {
   return replay(game,turn,seat);
 }
 
-function replay(game,turn,seat=(turn-1)%game.seats) {
+function replay(game,turn,seat=(turn-1)%game.seats,mode='hgroup') {
+  const {Table,observe}=engine(mode);
   const t = new Table(game.seats,seat);
   let cursor=0;
   const draw=p=>{
@@ -247,4 +250,29 @@ test('2109818 / 51: the yellow four played on turn 12 resolves the other four',(
   assert.deepEqual(t.options(four),['R4','Y4','G4']);
   assert.deepEqual(t.beliefs(four),['R4','G4']);
   assert.deepEqual(choose(t),{type:'play',order:13});
+});
+
+test('RZ 2110717 / 11: the locked giver still has a legal clue',()=>{
+  const t=replay(game717,11,1,'rz');
+  assert.ok(t.locked[1]);
+  assert.equal(engine('rz').choose(t).type,'clue');
+});
+
+test('RZ 2110717 / 30: use the last token to play yellow one',()=>{
+  const rz=engine('rz');
+  const giver=replay(game717,30,2,'rz');
+  const clue=rz.choose(giver);
+  assert.equal(clue.type,'clue');
+  assert.equal(clue.to,0);
+  const next=replay(game717,30,0,'rz');
+  rz.observe(next,clue);
+  assert.deepEqual(rz.choose(next),{type:'play',order:31});
+});
+
+test('RZ 2110717 / 36 and 39: discard from the left instead of buying two discards',()=>{
+  for (const turn of [36,39]) {
+    const t=replay(game717,turn,2,'rz');
+    assert.equal(t.chop(2).id,undefined);
+    assert.deepEqual(engine('rz').choose(t),{type:'discard',order:29});
+  }
 });

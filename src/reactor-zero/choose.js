@@ -5,6 +5,11 @@ import {consume,decodeReaction} from './reactions.js';
 const play=c=>({type:'play',order:c.order});
 const discard=c=>({type:'discard',order:c.order});
 
+// Use information available before the clue. The clue may itself reveal trash.
+function knownDiscard(t,p,c) {
+  return c.signal==='discard' || t.publicOptions(c).every(id=>t.dead(id)) || t.duplicate(p,c);
+}
+
 function preview(t,e) {
   const v=Object.assign(Object.create(Object.getPrototypeOf(t)),t,{
     hands:t.hands.map(h=>h.map(c=>({...c}))),locked:t.locked.slice(),
@@ -24,34 +29,42 @@ function preview(t,e) {
         score+=18;
       } else {
         if (t.last(c.id)) return -1000;
-        score+=t.dead(c.id) ? 10 : t.ready(c.id) ? -20 : 4;
+        if (!knownDiscard(t,e.to,t.hands[e.to][i]))
+          score+=t.dead(c.id) ? 10 : t.ready(c.id) ? -20 : 4;
       }
     }
     return score+info;
   }
   const q=v.chain;
-  let score=0;
+  let score=0, plays=0;
   for (const p of q.seats) {
     if (v.finalTurns!=null && q.index>=v.finalTurns-1) break;
     const action=decodeReaction(v,q);
     if (!action) return -1000;
     const c=v.hands[p][action.slot-1];
-    if (action.lock) return score+1;
+    if (action.lock) {
+      score++;
+      break;
+    }
     if (action.play) {
       if (!v.ready(c.id) || c.signal==='discard') return -1000;
+      plays++;
       score+=c.signal==='play' ? 7 : 18;
       v.stacks[c.id[0]]++;
       if (rank(c.id)===5) v.tokens=Math.min(8,v.tokens+1);
     } else {
       if (v.last(c.id) || v.tokens===8) return -1000;
       const dupe=v.hands.some(hand=>hand.some(x=>x!==c && x.id===c.id));
-      score+=v.dead(c.id) ? 10 : dupe ? 6 : v.ready(c.id) ? -15 : -4;
+      if (!knownDiscard(t,p,t.hands[p][action.slot-1]))
+        score+=v.dead(c.id) ? 10 : dupe ? 6 : v.ready(c.id) ? -15 : -4;
       v.lost[c.id]++;
       v.tokens++;
     }
     consume(q,action.slot,action.play);
   }
-  return score+info;
+  // A discard-only chain spends a token and commits several turns.
+  // Keep it available for saves and locks, below a new stable play.
+  return plays ? score+info : Math.min(8,score)+info;
 }
 
 export function bestClue(t) {
@@ -99,7 +112,7 @@ export function choose(t) {
     if (slot>=0) return discard(hand[slot]);
   }
   const chop=t.chop(t.me);
-  if (clue && (locked || !chop || t.tokens===8 || clue.score>0 || t.end && clue.score>=0)) return clue.e;
+  if (clue && (locked || !chop || t.tokens===8)) return clue.e;
   if (chop && !locked) return discard(chop);
   // No legal signal is available. Prefer risking a non-critical card.
   const risk=hand.find(c=>!t.options(c).some(id=>t.last(id))) ?? hand[0];
