@@ -36,7 +36,7 @@ function preview(t,e) {
     return score+info;
   }
   const q=v.chain;
-  let score=0, plays=0;
+  let score=0, plays=0, drops=0, sacrifice=false;
   for (const p of q.seats) {
     if (v.finalTurns!=null && q.index>=v.finalTurns-1) break;
     const action=decodeReaction(v,q);
@@ -55,6 +55,8 @@ function preview(t,e) {
     } else {
       if (v.last(c.id) || v.tokens===8) return -1000;
       const dupe=v.hands.some(hand=>hand.some(x=>x!==c && x.id===c.id));
+      drops++;
+      sacrifice ||= !v.dead(c.id) && !dupe;
       if (!knownDiscard(t,p,t.hands[p][action.slot-1]))
         score+=v.dead(c.id) ? 10 : dupe ? 6 : v.ready(c.id) ? -15 : -4;
       v.lost[c.id]++;
@@ -62,6 +64,9 @@ function preview(t,e) {
     }
     consume(q,action.slot,action.play);
   }
+  // A single play should not buy a live discard without a visible spare.
+  // Prefer an ordinary discard or a lock when the next chop is threatened.
+  if (plays===1 && drops===1 && sacrifice) return Math.min(1,score)+info;
   // A discard-only chain spends a token and commits several turns.
   // Keep it available for saves and locks, below a new stable play.
   return plays ? score+info : Math.min(8,score)+info;

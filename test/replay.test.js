@@ -1,3 +1,4 @@
+import game764 from './fixtures/2110764.json' with {type:'json'};
 import game717 from './fixtures/2110717.json' with {type:'json'};
 import {engine} from '../src/engine.js';
 import game818 from './fixtures/2109818.json' with {type:'json'};
@@ -275,4 +276,26 @@ test('RZ 2110717 / 36 and 39: discard from the left instead of buying two discar
     assert.equal(t.chop(2).id,undefined);
     assert.deepEqual(engine('rz').choose(t),{type:'discard',order:29});
   }
+});
+
+test('RZ 2110764 / 10: discard normally instead of sacrificing purple four for red one',()=>{
+  const t=replay(game764,10,0,'rz');
+  assert.deepEqual(engine('rz').choose(t),{type:'discard',order:4});
+});
+
+test('RZ 2110764 / 13 and 16: keep reactions with duplicate blue three or dead yellow three',()=>{
+  for (const turn of [13,16]) {
+    const t=replay(game764,turn,0,'rz');
+    assert.deepEqual(encode(engine('rz').choose(t)),game764.actions[turn-1]);
+  }
+});
+
+test('RZ 2110764 / 19: lock both fives without sacrificing red three',()=>{
+  const rz=engine('rz');
+  const clue=rz.choose(replay(game764,19,0,'rz'));
+  assert.deepEqual(clue,{type:'clue',from:0,to:1,clue:'5',orders:[25,7]});
+  const next=replay(game764,19,1,'rz');
+  rz.observe(next,clue);
+  assert.ok(next.locked[1]);
+  assert.ok(!next.hands[1].some(c=>c.signal==='discard'));
 });

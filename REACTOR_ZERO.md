@@ -30,6 +30,10 @@ The policy favors a new stable play over a reaction that only produces discards.
 
 [Game 2110717](https://hanab.live/replay/2110717) exercises the locked giver on turn 11, a stable play on turn 30 and ordinary discards on turns 36 and 39. Each test uses the original history up to the decision.
 
+A reaction with exactly one play and one discard ranks below a normal discard if the discarded card is still useful and the giver sees no spare. A protective lock outranks that reaction. Dead cards and visible duplicates keep their usual value.
+
+In [game 2110764](https://hanab.live/shared-replay/2110764#19), the giver now discards on turn 10 and clues both fives on turn 19. The reactions on turns 13 and 16 still work because the giver sees both blue threes and the yellow three is already played.
+
 ## Limitations
 
 Only the standard deck is supported. Special suits, six players, optional lies and desperation conventions are outside this implementation. Multi-step retargeting and deductions from another player's delayed action are approximate. The bot recognizes interruptions by a clue and failed reactions, but another player taking a different legal action may still be read as reacting. Positional discards are limited to three or more players at zero clues in the endgame. The policy has no exhaustive endgame search. If locked without a clue or safe action, it may have to risk a discard.
@@ -45,6 +49,6 @@ Standard deck, seeds 0–999 at each size. Three strikes count as zero. All seat
 
 | Seats | Mean out of 25 | Perfect games | Three strikes |
 | ---: | ---: | ---: | ---: |
-| 3 | 23.698 | 360 | 0 |
-| 4 | 24.079 | 462 | 0 |
-| 5 | 23.892 | 321 | 0 |
+| 3 | 24.033 | 461 | 0 |
+| 4 | 24.065 | 470 | 0 |
+| 5 | 23.878 | 320 | 0 |
